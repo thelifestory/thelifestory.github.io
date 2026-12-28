@@ -2,7 +2,7 @@
 // The words come from words.js; the rules come from book.js.
 
 import { WORDS, say, detectDevice, detectSystem, hasHelper } from './words.js';
-import { h, button, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE } from './ui.js';
+import { h, button, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE, whereLine } from './ui.js';
 import { CHAPTERS, FIRST_QUESTION, findQuestion } from './questions.js';
 import {
   APP_VERSION, getBook, createBook, saveBook, listChapters, addChapter, renameChapter, moveChapter, removeChapter,
@@ -50,6 +50,12 @@ function coverView(book) {
 
 function topBar(app, ...right) {
   return h('header', { class: 'bar' }, button(say('contents'), () => app.go('contents')), h('span', { class: 'bar-gap' }), ...right);
+}
+
+// Bar plus the line that says where this screen is in the book.
+async function top(app, here, ...right) {
+  const book = await getBook();
+  return [topBar(app, ...right), whereLine(book?.title || say('defaultTitle'), here)];
 }
 
 function pagesWords(pages) {
@@ -319,6 +325,7 @@ export async function contentsScreen(_params, app) {
   return {
     place: { name: 'contents', params: {} },
     screen: h('main', { class: 'screen contents' },
+      whereLine(book.title, say('contents')),
       notice,
       h('article', { class: 'paper page' },
         h('button', { type: 'button', class: 'title-button', onclick: () => app.go('cover', {}), 'aria-label': say('changeCover') },
@@ -393,7 +400,7 @@ export async function questionsScreen({ chapterId = null, forStory = null }, app
 
   return {
     screen: h('main', { class: 'screen' },
-      topBar(app),
+      await top(app, say('addStory')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('pickTitle')),
         h('div', { class: 'stack' }, button(say('noQuestion'), withoutQuestion, 'main big')),
@@ -438,7 +445,7 @@ export async function readScreen({ print = false, only = null }, app) {
   return {
     place: print ? undefined : { name: 'read', params: {} },
     screen: h('main', { class: 'screen read' },
-      h('div', { class: 'no-print' }, topBar(app, button(say('textSize'), () => app.sheets.textSize()))),
+      h('div', { class: 'no-print' }, await top(app, say('reading'), button(say('textSize'), () => app.sheets.textSize()))),
       h('div', { class: 'book-cover-page' }, coverView(book)),
       h('article', { class: 'paper page book' },
         book.dedication ? h('section', { class: 'dedication' },
@@ -460,7 +467,7 @@ export async function shareScreen(_params, app) {
 
   return {
     screen: h('main', { class: 'screen' },
-      topBar(app),
+      await top(app, say('shareOrPrint')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('shareOrPrint')),
         h('p', {}, say('shareIntro')),
@@ -499,7 +506,7 @@ export async function safeScreen(_params, app) {
   if (stories.length > 1) saved = say('allSavedMany', { n: stories.length });
   return {
     screen: h('main', { class: 'screen' },
-      topBar(app),
+      await top(app, say('keepingSafe')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('keepingSafe')),
         h('section', {}, h('h2', {}, say('onThisDevice')), h('p', {}, saved),
@@ -521,7 +528,7 @@ export async function removedScreen(_params, app) {
   const removed = await listStories({ removed: true });
   return {
     screen: h('main', { class: 'screen' },
-      topBar(app),
+      await top(app, say('removedStories')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('removedStories')),
         h('p', { class: 'soft' }, say(removed.length ? 'nothingThrownAway' : 'nothingRemoved')),
@@ -562,6 +569,7 @@ export async function versionsScreen({ id }, app) {
   return {
     screen: h('main', { class: 'screen' },
       h('header', { class: 'bar' }, button(say('goBack'), () => app.go('write', { id }))),
+      whereLine(storyLabel(story), say('versionsTitle')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('versionsTitle')),
         h('p', { dir: 'auto' }, h('strong', {}, storyLabel(story))),
@@ -611,7 +619,7 @@ function talkSheet() {
 export async function helpScreen(_params, app) {
   return {
     screen: h('main', { class: 'screen' },
-      topBar(app),
+      await top(app, say('help')),
       h('article', { class: 'paper page' },
         h('h1', {}, say('help')),
         h('div', { class: 'stack' },
@@ -660,6 +668,7 @@ export function makeSheets(app) {
     storyMore(id, { flush }) {
       openSheet(say('more'), (close) => h('div', { class: 'stack' },
         button(say('howToTalk'), () => { close(); talkSheet(); }),
+        button(say('textSize'), () => { close(); this.textSize(); }),
         button(say('earlierVersions'), async () => { close(); await flush(); app.go('versions', { id }); }),
         app.readOnly ? null : button(say('moveStory'), () => { close(); this.moveStory(id, flush); }),
         app.readOnly ? null : button(say('removeStory'), async () => {

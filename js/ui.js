@@ -20,6 +20,16 @@ export function h(tag, props = {}, ...children) {
   return element;
 }
 
+// A line that says where in the book this screen is: My Story › Early years › Story 1 of 3
+export function whereLine(...parts) {
+  const line = h('p', { class: 'where', 'aria-label': 'Where you are in the book' });
+  parts.filter(Boolean).forEach((part, index) => {
+    if (index) line.append(h('span', { class: 'where-sep', 'aria-hidden': 'true' }, ' › '));
+    line.append(typeof part === 'string' ? h('span', { dir: 'auto' }, part) : part);
+  });
+  return line;
+}
+
 export function button(label, onClick, className = '') {
   return h('button', { type: 'button', class: `btn ${className}`.trim(), onclick: onClick }, label);
 }

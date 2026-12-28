@@ -3,9 +3,9 @@
 // Saving rules: docs/PLAN.md sections 6.2 and 6.3.
 
 import { say, detectDevice } from './words.js';
-import { h, button } from './ui.js';
+import { h, button, whereLine } from './ui.js';
 import {
-  getStory, writeStory, addVersion, leaveStory, restoreVersion, listStories, listChapters,
+  getStory, getBook, writeStory, addVersion, leaveStory, restoreVersion, listStories, listChapters,
   writeDraft, clearDraft, isBigRemoval, newId, deviceId,
 } from './book.js';
 import { saveCopy } from './bookfile.js';
@@ -19,7 +19,7 @@ export async function writeScreen({ id }, app) {
   const story = await getStory(id);
   if (!story || story.removedAt) return { redirect: ['contents', {}] };
 
-  const [stories, chapters] = await Promise.all([listStories(), listChapters()]);
+  const [stories, chapters, book] = await Promise.all([listStories(), listChapters(), getBook()]);
   const index = stories.findIndex((s) => s.id === id);
   const previous = stories[index - 1];
   const next = stories[index + 1];
@@ -75,13 +75,48 @@ export async function writeScreen({ id }, app) {
     notice.hidden = false;
   }
 
-  function grow() {
-    if (CSS.supports('field-sizing', 'content')) return;
-    const scrollY = window.scrollY;
-    page.style.height = 'auto';
-    page.style.height = `${page.scrollHeight + 4}px`;
-    window.scrollTo(0, scrollY);
+  // The story is one text box, but it is shown as book pages: a thin rule and a
+  // page number every PAGE_LINES lines, and "Page 2 of 3" in the line above.
+  const PAGE_LINES = 24;
+  const marks = h('div', { class: 'page-marks', 'aria-hidden': 'true' });
+  const pageCount = h('span', {});
+  let pageHeight = 0;
+  let pages = 1;
+
+  function layoutPages() {
+    const lineHeight = parseFloat(getComputedStyle(page).lineHeight) || 32;
+    pageHeight = lineHeight * PAGE_LINES;
+    const written = page.value ? page.scrollHeight : 0;
+    pages = Math.max(1, Math.ceil((written - lineHeight / 2) / pageHeight));
+    marks.replaceChildren();
+    for (let n = 2; n <= pages; n += 1) {
+      const mark = h('div', { class: 'page-mark' }, h('span', {}, say('pageMark', { n })));
+      mark.style.top = `${(n - 1) * pageHeight}px`;
+      marks.append(mark);
+    }
+    showPage();
   }
+
+  function showPage() {
+    if (!pageHeight) return;
+    const top = page.getBoundingClientRect().top;
+    const middle = window.innerHeight * 0.4 - top;
+    const current = Math.min(pages, Math.max(1, Math.floor(middle / pageHeight) + 1));
+    pageCount.textContent = say('wherePage', { n: current, of: pages });
+  }
+
+  function grow() {
+    if (!CSS.supports('field-sizing', 'content')) {
+      const scrollY = window.scrollY;
+      page.style.height = 'auto';
+      page.style.height = `${page.scrollHeight + 4}px`;
+      window.scrollTo(0, scrollY);
+    }
+    layoutPages();
+  }
+  const onScroll = () => showPage();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', grow);
 
   function draft(force = false) {
     const nowMs = Date.now();
@@ -192,8 +227,10 @@ export async function writeScreen({ id }, app) {
     h('header', { class: 'bar' },
       button(say('contents'), () => app.go('contents')),
       h('span', { class: 'bar-gap' }),
-      button(say('textSize'), () => app.sheets.textSize()),
-      button(say('more'), () => app.sheets.storyMore(id, { flush }))),
+      button(say('more'), () => app.sheets.storyMore(id, { flush })),
+      whereLine(book.title, chapter ? chapter.title : '',
+      say('whereStory', { n: stories.filter((s) => s.chapterId === story.chapterId).findIndex((s) => s.id === id) + 1, of: stories.filter((s) => s.chapterId === story.chapterId).length }),
+      pageCount)),
     status,
     notice,
     h('article', { class: 'paper page' },
@@ -202,7 +239,7 @@ export async function writeScreen({ id }, app) {
       story.questionText ? h('p', { class: 'question', dir: 'auto' }, story.questionText) : null,
       app.readOnly ? null : h('p', { class: 'question-pick' }, button(say('differentQuestion'), () => app.go('questions', { forStory: id }), 'small quiet')),
       title,
-      page),
+      h('div', { class: 'page-wrap' }, page, marks)),
     h('nav', { class: 'turn', 'aria-label': 'Stories' },
       previous ? button(say('previousStory'), () => app.go('write', { id: previous.id })) : h('span'),
       button(say('addStory'), () => app.go('questions', { chapterId: story.chapterId }), 'main'),
@@ -218,6 +255,8 @@ export async function writeScreen({ id }, app) {
       closed = true;
       clearInterval(checker);
       clearInterval(versionTimer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', grow);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onHide);
       if (app.readOnly) return;

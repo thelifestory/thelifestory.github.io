@@ -8,7 +8,7 @@ const MIXED = 'नमस्ते दुनिया\nمرحبا بالعالم\
 test('first opening leads to a page with a gentle question', async ({ page }) => {
   await startBook(page);
   await expect(page.getByText('What is your earliest memory?')).toBeVisible();
-  await expect(page.getByText('Early years')).toBeVisible();
+  await expect(page.locator('.chapter-name')).toHaveText('Early years');
 });
 
 test('words are kept as they are typed, and the book reopens where it was left', async ({ page }) => {
@@ -154,7 +154,7 @@ test('save a copy, wipe everything, bring it back: every character and version m
   await other.getByRole('button', { name: 'Choose the file' }).click();
   await (await chooser).setFiles({ name: 'Rain on the Road.html', mimeType: 'text/html', buffer: Buffer.from(file, 'utf8') });
   await other.getByRole('button', { name: 'Close' }).click();
-  await expect(other.getByText('Rain on the Road')).toBeVisible();
+  await expect(other.locator('.book-title')).toHaveText('Rain on the Road');
   const after = await stored(other);
   const pick = (s) => ({ id: s.id, title: s.title, text: s.text, chapterId: s.chapterId, removedAt: s.removedAt });
   const byId = (a, b) => a.id.localeCompare(b.id);
@@ -328,4 +328,14 @@ test('a gift link puts the note in the front of the book', async ({ page }) => {
 test('in a browser, the book first asks to be installed', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'A book for your life story' })).toBeVisible();
+});
+
+test('a long story shows page numbers, and the top line says where you are', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(LONG.repeat(6));
+  await waitSaved(page);
+  await expect(page.getByText('Page 2', { exact: true })).toBeAttached();
+  await expect(page.getByLabel('Where you are in the book')).toContainText('Early years');
+  await expect(page.getByLabel('Where you are in the book')).toContainText('Story 1 of 1');
+  await expect(page.getByLabel('Where you are in the book')).toContainText(/Page \d+ of \d+/);
 });

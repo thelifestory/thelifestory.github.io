@@ -85,6 +85,12 @@ export const WORDS = {
   nextStory: 'Next story',
   addStory: 'Add a new story',
 
+  // Where am I in the book
+  whereStory: 'Story {n} of {of}',
+  wherePage: 'Page {n} of {of}',
+  pageMark: 'Page {n}',
+  reading: 'Reading',
+
   // The status line. It must always be true.
   saving: 'Saving…',
   savedDevice: 'Saved on this {device}',
@@ -226,7 +232,7 @@ export const WORDS = {
   talk: {
     ios: 'Tap the page so the keyboard appears. Tap the microphone at the bottom of the keyboard and talk. Tap it again when you have finished. No microphone? Open Settings, then General, then Keyboard, and turn on Enable Dictation.',
     android: 'Tap the page so the keyboard appears. Tap the microphone on the keyboard and talk.',
-    mac: 'Click on the page. Choose Edit, then Start Dictation, from the menu at the top of the screen.',
+    mac: 'First turn Dictation on: open System Settings, then Keyboard, and switch on Dictation. After that, click on the page and press the microphone key (F5) on the keyboard. Press it again when you have finished.',
     windows: 'Click on the page. Hold the Windows key and press H.',
     other: 'Click on the page, then start your computer\'s dictation.',
     tools: 'If you use another talking tool, such as Wispr Flow, it works here too. Click on the page first.',
