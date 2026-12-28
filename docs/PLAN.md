@@ -80,7 +80,14 @@ A small page at `/gift/` that only David needs. It never sends anything anywhere
 >
 > Send this link to one person. Anyone who opens it gets their own empty book on their own device. Nothing they write is in the link.
 
-The link looks like `https://<address>/#gift=<encoded text>`. The part after `#` is never sent to any server. The app reads it on first opening, stores it on the device, and removes it from the address bar. The note becomes the dedication page of the book.
+The link looks like `https://<address>/#gift=<encoded text>`. The part after `#` is never sent to any server. The note becomes the dedication page of the book. The note is limited to 500 characters so that the gift fits in a cookie (see below).
+
+**Getting the gift into the installed book.** On an iPhone the installed book has its own separate storage and starts from the app's plain address, so a gift read in Safari would be lost. Three layers, in this order:
+1. In the browser, the app keeps the `#gift` part in the address (it is not removed until the book is installed and has read it) and also stores the gift in a cookie for the app's own address. WebKit documents that from iOS 17.2 cookies are copied into the Home Screen app when it is added (https://webkit.org/blog/14787/webkit-features-in-safari-17-2/). The installed book reads the cookie on first opening.
+2. On Android and computers the installed app shares storage with the browser, so the gift is simply there.
+3. If the installed book finds no gift, nothing is asked on the first screens. Keeping it safe has "Someone to keep a safety copy" where a name and email can be typed in, and Help has "I was sent a gift link" with a box to paste it into.
+
+Layer 1 is proven on a real iPhone in stage 3. If it fails, David's guide tells him to use layer 3 with his parents on gift day.
 
 Reason: the gift should feel personal, but no names or emails may be in the public code. The link carries them instead.
 
@@ -102,7 +109,11 @@ The app checks where it is running and shows one of these.
 >
 > [Show me with pictures]
 >
+> Cannot find Add to Home Screen? This page may have opened inside another app. Look for **Open in Safari** (often behind a ••• or compass button), or tap [Copy the link], open Safari, and paste it into the address bar.
+>
 > small link at the bottom: I cannot do this. Let me write here instead.
+
+Chrome, Edge and Firefox on iPhone get the same screen with step 1 worded for that browser's Share button. Which storage a book added from those browsers uses is not documented, so the screen for them begins: "This works best in Safari. [Copy the link]".
 
 "Let me write here instead" shows: "You can write here in Safari, and it will be saved on this {device}. If you add the book to your Home Screen later, it will start empty, and you will need to bring your writing across with Save a copy. It is easier to add it now." [Go back] [Write here anyway]. Choosing to write here sets a flag so the Contents screen keeps a calm line: "You are writing in Safari. To keep your book safest, add it to your Home Screen. [How]"
 
@@ -128,6 +139,14 @@ The exact menu names are checked against the current Apple, Google and Microsoft
 
 ### 2.3 First opening of the installed book
 
+**Screen A0, new or returning.** Shown whenever the device holds no book, which includes a new phone and a phone whose storage was cleared.
+
+> **Welcome**
+> [Start my book]
+> [I already have a book and want it back]
+
+Both buttons are the same size. The second leads to 2.12.
+
 **Screen A, the cover is made.**
 
 > **This book is yours**
@@ -146,15 +165,13 @@ Name may be left empty. A live picture of the cover updates as they type.
 
 > **How this book works**
 > Pick a question, or write whatever you like, in any order.
-> Type, or tap the microphone on your keyboard and just talk.
+> Type, or just talk. (on phones and tablets: "Type, or tap the microphone on your keyboard and just talk.")
 > Everything is kept as you go. There is no save button.
 > There is no right way to do this, and no hurry.
 >
 > [Start writing]
 
 "Start writing" opens a first story in the chapter "Early years" with the question "What is your earliest memory?". It also asks the browser to keep this site's storage (see 6.2). Nothing about Google appears yet.
-
-**"Have you already started?"** Under [Open my book] on Screen A, a quiet link: "I already have a book and want it back." It leads to 2.12, getting a book back.
 
 ### 2.4 Opening it any other time
 
@@ -177,7 +194,8 @@ One story on one sheet of paper that grows as they write.
    Give this story a title (if you like)      (title field)
 
    Start anywhere. Type, or tap the microphone
-   on your keyboard and talk.                 (the page itself)
+   on your keyboard and talk.                 (the page itself; on a computer:
+                                               "Start anywhere. Type, or talk.")
 
 ------------------------------------------------------
  ✓ Saved on this phone and in Google Drive    (true state, always visible)
@@ -192,7 +210,7 @@ Details the builder must keep:
 - **A different question** opens 2.7. Picking one changes the question on this story if nothing is written yet; otherwise it starts a new story.
 - **Add a new story** opens 2.7.
 - **Previous story / Next story** go through the book in order. Before leaving, the page is saved and the field is released, which ends any dictation cleanly.
-- A story with no title and no text is quietly dropped when they leave it. It never appears in Removed stories.
+- A story that has **never** had any title or text is quietly dropped when they leave it. A story that once had text and is now empty is not dropped: it goes to Removed stories with its versions, and the "A lot of this story was just removed" notice is shown on the next screen if they left before seeing it.
 
 **Text size** opens a small sheet:
 
@@ -227,7 +245,11 @@ Five sizes. The choice is remembered on the device and also applies to the readi
 | On the device, Drive not connected | Saved on this {device} |
 | On the device and confirmed by Drive | Saved on this {device} and in Google Drive |
 | Offline | Saved on this {device}. It will go to Google Drive when you are online again. |
+| Online, but Google's hourly permission has run out | Saved on this {device}. [Tap to save to Google Drive too] |
 | Drive needs a sign-in | Saved on this {device}. Google Drive needs you to sign in again. [Sign in] |
+| Signed in to a different Google account than the book's | Saved on this {device}. Your book is kept in a…@gmail.com, but you signed in as b…@gmail.com. [Sign in as a…@gmail.com] |
+| Google says the app's registration no longer exists (section 9, risk 3) | Saved on this {device}. Saving to Google Drive has stopped and needs {helper}'s help. Please tell {helper}. [Save a copy] |
+| The book is open in another window on this device | (the page is read only) Your book is open in another window. [Write here instead] |
 | Drive refused or failed for another reason | Saved on this {device}. Google Drive could not be reached just now. It will try again. |
 | The device could not save | This could not be saved on this {device}. Please keep the book open. [Save a copy now] |
 
@@ -238,9 +260,9 @@ Five sizes. The choice is remembered on the device and also applies to the readi
 | When | Words |
 |---|---|
 | A large part of the story was removed in one go | A lot of this story was just removed. The full version is kept. [Put it back] |
-| The same story was changed on another device | This story was also changed on another {device} on {date}. Both versions are kept. [See the other one] |
+| The same story was changed on another device | This story was changed in two places. This is the newer one. The other is kept. [See the other one] |
 | The story was edited in Google Docs | You changed this story in Google Docs on {date}. Those changes are now in your book. The version from before is kept. [See it] |
-| Storage is nearly full | This {device} is almost out of space, so new writing may not be saved. Everything written so far is safe. [What to do] |
+| Storage is nearly full | This {device} is almost out of space, so new writing may not be saved. [What to do] |
 | A newer version of the app is ready | (never shown while writing; see 5.4) |
 
 ### 2.6 Contents
@@ -312,7 +334,7 @@ Reached with [Read my book]. This is where it looks most like a real book: cover
 > **Make a book to print or send**
 > Choose what goes in: (a tick list of chapters, all ticked)
 > [Make the book]
-> This opens your {device}'s print screen. Choose **Save as PDF** to get a file you can send, or choose a printer.
+> This opens your {device}'s print screen, where you can print it or keep it as a PDF file to send. (followed by one line for the device in use, written and checked on that device in stage 3; on a computer: "Choose Save as PDF.")
 >
 > **Save a copy of my whole book**
 > One file with everything in it. Keep it anywhere, or send it to someone you trust. It opens in any web browser, and this app can read it back in.
@@ -320,6 +342,8 @@ Reached with [Read my book]. This is where it looks most like a real book: cover
 >
 > **Bring a book back from a file**
 > [Choose the file]
+
+If the book has no stories yet, this screen and the reading view say: "There is nothing to read yet. Your stories will appear here as you write them." [Write a story]
 
 "Make the book" builds the print layout (section 3.6) and opens the system print screen. A short helper line under the button is specific to the device (for example on iPhone: "On the print screen, tap the Share button at the top, then Save to Files"). These lines are checked on real devices in stage 2 and 3.
 
@@ -355,13 +379,22 @@ One screen that shows, in plain words, where the writing is right now.
 > **A second copy in your own Google Drive**
 > Your book will also be saved in your own Google account, in a folder called Family Book. Only you can see it. You can open the stories there as normal documents.
 > You will be asked to sign in to Google and allow this book to save files there. It can only see the files it makes itself. It cannot see anything else in your Drive.
+> Have your Google password ready. Google may ask for it here even if you are signed in elsewhere on this {device}.
 > [Continue to Google]   [Not now]
 
-Then Google's own screens (section 7 says exactly what they show). On return: "Done. Your book is now also kept in your Google Drive." If they cancel or it fails: "That did not finish, and nothing is lost. Your writing is still safe on this {device}. You can try again any time." [Try again] [Close]
+Then Google's own screens (section 7 says exactly what they show). On return the app always looks in that Google account for an existing Family Book before making a folder:
+- None found: it makes the folder. "Done. Your book is now also kept in your Google Drive."
+- This same book found: it joins up with it (section 6.6).
+- A different book found: "Your Google Drive already has a book: My Story, 12 stories, last changed 3 March. [Add its stories to this book] [Keep this book separate]". Adding follows the rule in 2.12. Separate makes a second folder named with this book's title.
+
+The Google account's email is recorded as the book's account. Later sign-ins suggest that account to Google, and a different account is never used silently (see the status line table).
+
+If they cancel or it fails: "That did not finish, and nothing is lost. Your writing is still safe on this {device}. You can try again any time." [Try again] [Close]
 
 **Read about this** (consent for David's copy, section 8.3):
 
 > **A safety copy with {helper}**
+> This shares your book with: **{helper's full email address}**. If that is not {helper}'s address, tap No and tell {helper}.
 > If you say yes:
 > - {helper} will be able to open and read your book in Google Drive.
 > - Every night, a copy of each day's writing is also saved in {helper}'s own Google account, so that it survives even if your account is lost.
@@ -371,7 +404,9 @@ Then Google's own screens (section 7 says exactly what they show). On return: "D
 >
 > [Yes, share a safety copy with {helper}]   [No, keep it only with me]
 
-**Stop sharing:** "Stop sharing with {helper}? New writing will no longer be copied. Copies {helper} already has will stay with {helper}." [Stop sharing] [Keep sharing]
+The "on" state always shows the full email address. Saying yes needs Google Drive to be connected and online; otherwise: "This needs Google Drive. [Keep a second copy in Google Drive]" or "This needs the internet. Try again when you are online." If Google refuses the sharing: "That did not work, and nothing was shared. Please try again later."
+
+**Stop sharing:** "Stop sharing with {helper}? New writing will no longer be copied. Copies {helper} already has will stay with {helper}." [Stop sharing] [Keep sharing]. Sharing is only shown as stopped after Google confirms it. Offline or signed out: "Sharing can only be stopped while online and signed in to Google. It is still on. [Sign in]".
 
 ### 2.11 Earlier versions and removed stories
 
@@ -385,7 +420,7 @@ Then Google's own screens (section 7 says exactly what they show). On return: "D
 
 Tapping one shows it, read only, with: [Bring this version back] and [Close]. Bringing one back shows: "Done. This is now the story in your book. The version you had a moment ago is kept here too."
 
-**Earlier days of my book** (from Keeping it safe, needs Drive): a list of dates on which the book was saved to history. Tapping a date opens that day's whole book, read only, in the reading view, with a line at the top: "This is your book as it was on 3 March 2027." Each story there has [Bring this story back]. Nothing is replaced; it is added as the newest version.
+**Earlier days of my book** (from Keeping it safe, needs Drive; offline it says "This list is kept in Google Drive, so it needs the internet."): a list of dates on which the book was saved to history. Tapping a date opens that day's whole book, read only, in the reading view, with a line at the top: "This is your book as it was on 3 March 2027." Each story there has [Bring this story back]. Nothing is replaced; it is added as the newest version.
 
 **Removed stories:**
 
@@ -410,7 +445,9 @@ From Screen A ("I already have a book and want it back") or from Keeping it safe
 
 After sign-in: "Looking for your book…" then either "Found it. My Story by Asha Rao, 12 stories, last changed 3 March. [Open my book]" or "There is no book in this Google account yet. Did you use a different account? [Try another account] [Start a new book]".
 
-If a book already exists on this device and a different one is found in Drive or in a file, nothing is merged silently: "This {device} already has a book with writing in it. [Add the stories from the other book to this one] [Cancel]". Adding never replaces: stories with the same identity follow the keep both rule of section 6.6, the rest are added.
+While a book is coming back: "Bringing your book back. 7 of 12 stories so far. Please keep this open." If it is interrupted, nothing half-finished is shown as a book: the app keeps what it has fetched, says "That stopped before it finished. Nothing is lost. [Carry on]", and continues from where it stopped.
+
+If a book already exists on this device and another is found in Drive or in a file, nothing is merged silently: "This {device} already has a book with writing in it. [Add the stories from the other book to this one] [Cancel]". **Adding never replaces anything on the device.** A story the device does not have is added. A story the device already has keeps the device's text, and the incoming text, if different, is kept as a version of it marked with where it came from. An old Save a copy file can therefore never push newer writing aside.
 
 **Moving to a new phone or computer** (the instructions page):
 
@@ -457,8 +494,8 @@ Every error says what happened, whether the writing is safe (only when true), an
 |---|---|
 | Google sign-in was cancelled or failed | That did not finish, and nothing is lost. Your writing is still safe on this {device}. [Try again] |
 | Google says the Drive is full | Your Google Drive is full, so new writing is being kept on this {device} only. Free some space in Google Drive, and it will catch up by itself. |
-| The Drive folder was deleted by hand | Your Family Book folder in Google Drive was missing, so it has been made again from the copy on this {device}. Nothing is lost. |
-| The file chosen for import is not a book | That file is not a Family Book copy, so nothing was changed. Look for a file whose name ends in .html and has your book's title. |
+| The Drive folder was deleted by hand | Your Family Book folder in Google Drive was missing, so it has been made again from the stories on this {device}. The older History files that were in it are not on this {device}. If you removed the folder by mistake, look in the Trash in Google Drive. |
+| The file chosen for import is not a book | That file is not a Family Book copy, so nothing was changed. Look for a file with your book's title in its name. |
 | The file is a book but damaged | Part of that file could not be read, so nothing was changed. If you have another copy, try that one. |
 | Device storage refused a save | This could not be saved on this {device}. Please keep the book open. [Save a copy now] |
 | The browser is too old to run the book | This {device}'s browser is too old for the book. Please update it, or open the link on another device. Nothing has been lost. |
@@ -475,7 +512,7 @@ A cloth-bound book on a quiet desk. Cream paper, dark warm ink, one ribbon. Ever
 
 - **One typeface family for everything: Literata** (variable, weights 400 to 700, with italics). It was drawn for long reading on screens and is under the SIL Open Font License, so the files can live in this project forever. The files are served from the app itself (`fonts/`), never from a font service, so they work offline and cannot disappear. The builder confirms the licence file and commits it next to the fonts.
 - Other scripts: the font stack continues `"Noto Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif`, then the system's own fonts, so any script the device can show is shown. No script is ever blocked or replaced by boxes because of our font.
-- Story text: 20 px on phones and 21 px on larger screens at the middle setting, line height 1.6, never more than about 66 characters per line. Five sizes: 17, 20, 23, 27, 32 px. The app's sizes are set in `rem` so the device's own large text setting also works.
+- Story text: 20 px on phones and 21 px on larger screens at the middle setting, line height 1.6, never more than about 66 characters per line. Five sizes: 17, 20, 23, 27, 32 px. Whether the device's own large text setting reaches a web app differs by system and is tested on real devices in stage 3; the app's own five sizes are what is promised.
 - Questions: italic. Chapter names: small capitals, letter-spaced. Buttons: Literata 600 at 18 px or more.
 - Page numbers: old-style figures, centred at the foot.
 
@@ -737,7 +774,7 @@ Ids are random (`crypto.randomUUID()`), so two devices can never create the same
 |---|---|---|---|
 | 1 | The device (IndexedDB, plus a small emergency slot in localStorage) | On every change, within a quarter of a second | Whoever holds the device |
 | 2 | Their Google Drive: one Google Doc per story, and one exact data file per story | About 3 seconds after they pause, when online and Google has given permission | The parent |
-| 3 | Their Google Drive, `History` folder: one whole-book file per day they write | Same moments as copy 2, at most every 10 minutes, and when the book is closed or reopened | The parent |
+| 3 | Their Google Drive, `History` folder: one whole-book file per device per day they write | Same moments as copy 2, at most every 10 minutes, and when the book is next opened | The parent |
 | 4 | David's Google Drive: new files made from copy 3 | Nightly, by David's script, only after the parent has agreed | David |
 | Extra | Any file made with Save a copy | When they choose | Whoever holds the file |
 
@@ -745,10 +782,11 @@ Copy 5 from the brief (each parent keeping the other's) is left out: see section
 
 ### 6.2 Saving on the device (copy 1)
 
-1. Every `input` event on the title or the page schedules a save 250 ms later, and immediately writes the current text of this one story to a localStorage slot (`fb-draft`), which is synchronous. The slot covers the case where the app is killed before the IndexedDB write finishes.
+0. **One writer per device.** The app takes a Web Lock named `family-book-writer` when it opens. A second window or tab on the same device (possible on computers and Android, where the browser and the installed app share storage) cannot get it, opens read only, and says "Your book is open in another window. [Write here instead]". Tapping that asks the first window to save and hand over. In addition, every write of a story happens inside one transaction that first reads the stored change count and refuses to write if it is not the one this window last saw; a refused write keeps the window's text as a version and reloads the story. The builder confirms Web Locks support in all three engines and, where missing, uses a BroadcastChannel handshake for the same rule.
+1. Every `input` event on the title or the page schedules a save 250 ms later, and writes the current title, text, story id and change count to a localStorage slot (`fb-draft`), which is synchronous. For stories under 100,000 characters this happens on every `input`; above that, at most once a second. The slot covers the case where the app is killed before the IndexedDB write finishes. The 2 second check in step 2 writes the slot too. The slot is cleared each time IndexedDB confirms a save of that same change count, so a stale slot cannot be replayed later.
 2. The save is also forced when the field loses focus, when the app is hidden or closed (`visibilitychange`, `pagehide`), before moving to another story, and every 2 seconds if the field's content differs from what was last saved. The 2 second check exists because dictation tools can change a field without the usual events (risk 9).
 3. The IndexedDB write uses a transaction with `durability: "strict"` where the browser supports it. The status line changes to "Saved on this {device}" only when the transaction reports it completed.
-4. On start-up, if the localStorage slot holds a newer change count for a story than IndexedDB does, the slot's text is written to IndexedDB first, and the previous text is kept as a version.
+4. On start-up, if the slot is not empty and holds a higher change count for its story than IndexedDB does, the slot's text is written to IndexedDB first and the previous text is kept as a version. In any other case the slot's text, if it differs from the story, is kept as a version and the slot is cleared. The change count only ever goes up: every local edit, and every time text from Drive, Google Docs, an import or a restored version is applied, adds one.
 5. The app only ever reads the field's whole value. It never rebuilds text from key presses, so text inserted all at once is treated like any other change.
 6. On first writing, the app calls `navigator.storage.persist()`, which asks the browser not to clear this site's storage. Browsers decide this themselves (section 9, risk 6). The result is recorded and shown in Help under "Something looks wrong" as either "This {device} has promised to keep your writing" or "This {device} may clear stored writing if it runs very low on space. Keeping a copy in Google Drive protects you."
 
@@ -756,12 +794,14 @@ Copy 5 from the brief (each parent keeping the other's) is left out: see section
 
 A version is a full copy of a story's title and text. One is added:
 - when a story is opened and its text differs from the newest version,
-- every 5 minutes while it is being changed,
+- every 5 minutes while it is being changed. Within one sitting these timed versions roll: the newest timed version replaces the previous timed one from the same sitting, so a sitting leaves at most its starting version, its latest state, and any "before a big removal" versions,
 - when they leave the story,
 - **before** any single change that removes more than 200 characters or more than a third of the story (this catches select-all-and-delete, and dictation replacing a whole field),
 - whenever text arrives from another device, from Google Docs, from an import, or from bringing a version back (the text being replaced is kept first).
 
-Versions are never removed or thinned by the app. Text is small: a thousand versions of a long story is a few megabytes.
+Apart from the rolling timed version inside a single sitting, versions are never removed or thinned, and an identical version is never stored twice. Sizes: an ordinary story of 1,000 words is about 6 KB a version, so hundreds of sittings cost a few megabytes. A single 50,000 word story costs about 300 KB a version, so the builder measures a heavy case (200 sittings on such a story) in stage 1 and reports the storage used. If that proves too heavy, the answer is to store older versions compressed with the browser's built-in `CompressionStream`, not to drop any.
+
+**The shrink rule applies to incoming text too.** When text from another device, Google Docs or an import replaces a story's text and is much shorter (same thresholds), the same notice is shown.
 
 **Shrink rule:** when the "before a big removal" version is taken, the calm notice "A lot of this story was just removed. The full version is kept. [Put it back]" appears once they pause. Putting it back adds the full text as the newest version; the short one is kept too.
 
@@ -802,12 +842,16 @@ The Doc's body is the story text only, uploaded as plain text. The title is the 
 
 1. Ask Drive for the data file's current revision id. If it differs from the one this device last saw, another device changed it: run 6.6 first.
 2. Upload the data file (create it the first time, with an id requested from Drive in advance so that a retry cannot make a duplicate).
-3. Upload the Doc. If the Doc's "last changed" time differs from what this device recorded, someone edited it by hand: run 6.7 first. Docs cannot be given an id in advance, so before creating one the app searches for an existing Doc with this story's label.
+3. Upload the Doc, and in the same request set a hidden label on it holding a fingerprint (SHA-256) of the text just written, with all runs of white space collapsed. If the Doc's "last changed" time is not the one this device recorded, export the Doc and fingerprint it the same way. Only if that fingerprint differs from the label was the Doc edited by hand: run 6.7 first. A Doc that another device of theirs wrote, or that is simply behind its data file, matches its own label and is just overwritten. Docs cannot be given an id in advance, so before creating one the app searches for an existing Doc with this story's label.
 4. Record what Drive confirmed. Only now may the status line say "and in Google Drive", and only if the text on screen is still the text that was sent.
 5. If `book.json` (titles, chapter order, cover) changed, upload it the same way.
-6. If 10 minutes have passed since the history file was last written, or the book is being closed, write today's `History/Book <date>.html`.
+6. If 10 minutes have passed since this device's history file was last written and something has changed, write it.
 
-**History files:** the file for a day is created on the first save of that day and refreshed during that day only. Once the date changes it is never written again. If the book is opened on a later day and the last writing day's file is behind, it is brought up to date first, under its own date. This is a small, deliberate softening of "never replaces one" in the brief: within one day the file is refreshed; across days nothing is ever replaced or removed.
+Before step 1 of any run, the app checks which Google account the permission belongs to (one small request, once per permission). If it is not the book's recorded account, nothing is sent and the status line says so.
+
+**History files:** `History/Book 2027-03-03 (Asha's iPhone).html`. Each device writes its own file for each day it writes, so two devices can never overwrite each other's day. "Day" is the device's local date when that file was first created; the app remembers the file it is currently filling and its date. That file is refreshed during its day. When the device's date has moved on, the app brings that last file up to date one final time (the previous sitting may have ended before its last refresh), then never writes it again and starts a new one. A device only ever writes the one file it is currently filling, so a wrong clock or a change of time zone can produce an oddly dated file but can never reopen or replace an older one. Nothing can be uploaded reliably at the moment a book is closed, so nothing depends on that. This is a small, deliberate softening of "never replaces one" in the brief: a device refreshes its own current day's file; everything older is untouched forever.
+
+The root folder and the History folder also carry a public label (`properties`: `familyBook` = `root` or `history`) and the root holds a small file, `Family Book folder (please leave).json`, with the book id and the History folder's id. David's script, which cannot see the app's hidden labels, finds books by these and not by folder names.
 
 **The app never deletes or trashes anything in Drive.** Removing a story sets `removedAt` in its data file and renames its Doc with "(removed)" at the front.
 
@@ -821,12 +865,14 @@ Nothing is ever merged by guessing, and nothing is dropped.
 |---|---|---|
 | No unsent change | Changed | The Drive text becomes the story here. The text that was here is kept as a version first. No notice. |
 | Unsent change | Changed, and the texts are identical | Nothing to do. |
-| Unsent change | Changed, texts differ | The text on this device stays as the story. The other device's text is kept as a version marked "from your other {device}". A calm notice appears: "This story was also changed on another {device} on {date}. Both versions are kept. [See the other one]". Then this device's text is sent to Drive. |
-| Story is open and has focus | Changed | Treated as "unsent change": text is never swapped under the cursor. |
+| Unsent change | Changed, texts differ | **A real clash.** Both texts are kept as versions on this device. The one with the later "last written" time becomes the story; the other becomes "the other one". The data file sent to Drive then carries both: the story text, and an `otherVersion` block with the other text, its device name and its time. Because the clash travels inside the data file, **every** device shows the notice "This story was changed in two places. This is the newer one. The other is kept. [See the other one]" until someone on any device opens the other one and taps either [Use this one instead] or [Keep the one I have]. Until then the other text also appears in every history file. |
+| Story is open and has focus | Changed | The clash is recorded, but the text on screen is not swapped while the field has focus. The swap, if the other one is newer, happens when they leave the story, with the notice. |
 | Removed here | Edited there (or the reverse) | The story is kept, not removed, with the edited text. Removal never beats an edit. |
-| Title, chapter or order differ | | The most recent change to each of those wins. These are not story text, and the previous title is in the versions. |
+| Title, chapter or order differ | | Each of these has its own change counter in the data file; the higher counter wins, and equal counters with different values keep this device's value and raise the counter. The previous title is in the versions. A story whose chapter no longer exists goes to "More stories". |
 
-Reason for "this device stays": it does not depend on the two devices' clocks agreeing, and the words in front of the writer never change by themselves.
+A stale device (say a tablet with one unsent edit from months ago) therefore cannot quietly win: its old text has the earlier time, so it becomes "the other one", and the notice appears everywhere. Device clocks are used only to choose which of two kept texts is on top. If a clock is wrong the wrong one may be on top, but both are one tap apart on every device and nothing is lost.
+
+When Drive text is applied to this device (row 1), the shrink rule of 6.3 applies.
 
 ### 6.7 A story edited by hand in Google Docs
 
@@ -859,7 +905,7 @@ So:
 `backup-script/Code.gs`, pasted once into script.google.com in David's account, with a nightly timer.
 
 Each night it:
-1. Finds every folder shared with David that carries the Family Book name and contains a `History` folder.
+1. Finds every Family Book shared with David, by the public label and the small marker file described in 6.5 (falling back to the folder names if neither is found). If a folder is shared but no history can be found in it, that is reported in the next email as "shared, but no history found", never passed over in silence.
 2. For each history file there that has not changed in the last 6 hours and that David does not already hold: reads its contents and **creates a new file** in `Family Book safety copies/<owner's name>/` in David's Drive. It creates a fresh file from the contents instead of using Drive's "make a copy", because a file the script creates is David's without any doubt (section 9, risk 7). If David already holds a file of that name but the parent's is newer, it adds another one with the time in its name. It never changes or deletes anything on either side.
 3. Stops after 4 minutes and carries on the next night (Google allows 6 minutes per run).
 4. Emails David:
@@ -895,7 +941,10 @@ The monthly email is the health signal. If it stops arriving, something is wrong
 | The Home Screen icon is removed on an iPhone | Treat as storage cleared (not confirmed by Apple either way) | Same as above |
 | Google Drive is full | Queue waits | The Drive-is-full message |
 | A Drive file is deleted by hand | Rebuilt from the device at the next save | The folder-was-missing message when the whole folder is gone, otherwise nothing |
-| Two devices at once | 6.6 | The calm notice |
+| Two devices at once | 6.6 | The calm notice, on every device |
+| Two windows on one device | 6.2 step 0: only one can write | "Your book is open in another window." |
+| Signed in to the wrong Google account | Nothing is sent to it | The different-account status line |
+| Google has deleted the app's registration | Queue stops; device copy and Save a copy unaffected | "needs {helper}'s help" |
 | App update while writing is unsent | Updates apply at next opening and do not touch storage; the queue continues | Nothing |
 | Storage layout change goes wrong | Old data restored from the `safety` store | Nothing, or the rescue page in the worst case |
 | The website is down or gone | Installed copies keep opening and saving, including to Drive (Drive calls go to Google, not to our site) | Nothing |
@@ -909,7 +958,7 @@ The monthly email is the health signal. If it stops arriving, something is wrong
 - Why an organization and not David's own account: the address then belongs to nothing else. Any other site at the same address could read the book's storage, so the address must be used for this alone. An organization can also have a second owner, which the handoff needs.
 - Published straight from the main branch with an empty `.nojekyll` file, so there is nothing to build. GitHub's pages disagree on whether GitHub Actions must stay switched on for this; the builder tests it and writes down the answer in `docs/FIX-THIS.md`.
 - The repository is public (required for free Pages). It contains only code. No story, name or email is ever in it.
-- **The address is permanent.** Writing on a device is tied to the exact address (section 9, risk 5). Nobody writes a real story until the final address is live. Stage 1 and 2 run on David's Mac only.
+- **The address is permanent.** Writing on a device is tied to the exact address (section 9, risk 5). The final address must be live before stage 4, and nobody writes a real story until stage 4 is done. Stage 1 and 2 run on David's Mac only.
 - GitHub Pages cannot send custom security headers, so the app's content security policy is set with a `<meta>` tag in `index.html`.
 
 Free with no card, from GitHub's own pages:
@@ -994,7 +1043,7 @@ Checked on 2026-12-28 against the pages linked. Quotes were read through a page-
 **3. Google deleting unused sign-in setups. Confirmed.** "OAuth 2.0 clients that have been inactive for six months are automatically deleted." A warning email comes 30 days before, and "You can restore deleted clients within 30 days of the deletion.": https://support.google.com/cloud/answer/15549257 . Any permission request by anyone counts as activity, and so does any settings change.
 - What happens: writing continues; the Drive copy waits; the status line says Google Drive could not be reached.
 - Prevention: David's monthly email reminds him to open his own copy of the app now and then, which counts as use. Two owners on the project both get Google's warnings (who receives them is not stated by Google; assumed to be project owners).
-- Recovery: restore the client within 30 days; after that, create a new client in the same project (see 4).
+- Recovery: restore the client within 30 days; after that, create a new client in the same project (see 4). The new client has a new id, which is one line in `js/google.js`, so **this recovery needs someone able to change that line and upload it** (David following `docs/FIX-THIS.md`, or anyone helping him). The app recognises Google's "deleted client" answer and tells the parent to tell {helper}, instead of retrying forever.
 
 **4. `drive.file` belongs to one app registration. Not officially settled.** Google's pages point to the project, not the individual client, as "the app" (the Picker's app id is "Your Cloud project number": https://developers.google.com/workspace/drive/picker/guides/web-picker ), but no page says a new client in the same project can see the old files. Stage 4 tests this with a real account. The way back in that needs no Google permission at all is the whole-book file: download the newest History file from Drive by hand and use Bring a book back from a file. This path is tested in stage 4 and rehearsed in stage 6.
 
@@ -1082,7 +1131,7 @@ Automatic tests run with Playwright in Chromium, WebKit and Firefox, plus Node's
 | No tracking, nothing sent elsewhere | Record every network request in a full run; only the app's address and Google's are allowed |
 | Free | The accounts page in David's guide lists each service with the date it was confirmed to have no card on file |
 
-**Real devices (David, with a checklist from the builder, results recorded in STATUS):** install on each device type; open with aeroplane mode on; dictate with the keyboard microphone, Mac and Windows dictation, and Wispr Flow if David has it; large system text; the keyboard covering the page; connect Google inside the installed app; come back after an hour and after a week; leave it unopened for a month and open it; restore on a second device. Browser engines on a Mac are not real phones, and these cannot be proven any other way.
+**Real devices (David, with a checklist from the builder, results recorded in STATUS):** install on each device type, including from a link tapped inside WhatsApp and inside Gmail; the gift note arriving in the installed book; inside the installed iPhone book: Save a copy producing a file, Choose the file opening the picker, Make the book opening the print screen, and the rescue page saving a file (each has a share-sheet fallback if the direct way fails); open with aeroplane mode on; dictate with the keyboard microphone, Mac and Windows dictation, and Wispr Flow if David has it; large system text; the keyboard covering the page; connect Google inside the installed app; come back after an hour and after a week; leave it unopened for a month and open it; restore on a second device. Browser engines on a Mac are not real phones, and these cannot be proven any other way.
 
 ## 12. Left out on purpose
 
@@ -1117,6 +1166,8 @@ Said plainly, for David:
 7. **Files can be deleted by hand** in Drive by their owner. David's copies survive a parent's mistake, and the parents' copies survive David's.
 8. **GitHub could end free hosting** or remove the address. Installed copies keep working; moving is rehearsed in stage 6.
 9. **The safety copy lets David read the books.** That is what the parents are asked to agree to.
+10. **One repair needs a person who can edit a line of code:** if Google deletes the app's registration after six months without use and the 30 day restore window is missed. Until it is repaired, books keep saving on the device and Save a copy still works.
+11. **Two devices with wrong clocks** can put the older of two clashing versions on top. Both are kept and shown; nothing is lost.
 
 ## 14. The handoff documents (stage 6)
 
