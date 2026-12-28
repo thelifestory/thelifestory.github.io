@@ -47,4 +47,6 @@ Each parent has an iPhone and probably a Windows laptop, not shared. English. Pr
 
 ## Next
 
+David will test on his own iPhone tonight. First build task: the GitHub address and the Google publish attempt (plan 0.1, tonight's order), in parallel with stage 1.
+
 When David sends "Plan approved. Read docs/BUILD-PROMPT.md and build it.", the builder starts stage 1: the writing experience on this device only, run from David's Mac.

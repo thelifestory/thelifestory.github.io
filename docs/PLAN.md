@@ -44,6 +44,12 @@ Words used here: a **book** has **chapters** (parts of life). A chapter holds **
 - **Hosting:** GitHub serves the app, not David's laptop. The laptop can be off or gone. Installed books also open with no internet at all.
 - **Gift date: 2026-12-29 at the latest.** The full plan cannot be built and proven by then, because several proofs need real phones over days. So there is a gift-day cut:
 
+**Tonight's order (David has his iPhone and will test tonight).** The real-phone and real-account proofs take minutes each, not days. The only things that cannot be hurried are the "after a week" and "after a month unopened" checks, and those do not block anything. So:
+1. **First, before any Drive code:** David creates the GitHub address and the Google project and tries to publish (7.1, 7.2), about 20 minutes of clicking with exact steps from the builder. This answers the biggest unknown the same evening.
+2. In parallel the builder builds the gift-day cut below, with automatic tests.
+3. As soon as the app is online: the Google proof page on David's iPhone (stage 3), then Google Drive saving (stage 4), with the automatic tests against a pretend Drive and David checking on his real phone and laptop.
+If the proofs pass tonight, Drive saving can be in the gift. If one fails, the gift-day cut is still ready.
+
 **Gift-day cut.** Stages 1 and 3 first, trimmed: the writing page, questions, contents, cover, gift note, saving on the device, versions, Removed stories, Save a copy, the rescue page, a simple scrolling reading view, then online at the permanent address and installable. Page turning, print layout, Google Drive, and David's safety copy follow as updates. Updates arrive by themselves and do not touch what is written, as long as the address never changes, so **the permanent address must be chosen before the gift**.
 
 What this costs, honestly: until Google Drive is added, each parent's writing lives only on the device they wrote it on, the iPhone and the laptop do not see each other's stories, and an iPhone can clear a web app's storage in rare cases. The brief said nobody writes real stories before Drive saving passes its tests. Giving the gift before then breaks that rule, so it is David's decision. If he says yes, the book shows a calm line until Drive exists: "Your writing is kept on this {device} only for now. Tap Save a copy now and then to keep a spare.", and the parents are asked to write on one device until then.
