@@ -1,0 +1,18 @@
+/* Printing the book, and saving it as a PDF. Black on white whatever the paper setting. */
+@page { size: 6in 9in; margin: 0.75in; }
+:root { --paper: #fff; --ink: #000; --soft: #333; --rule: #999; }
+body { background: #fff !important; color: #000; }
+.no-print, .bar, .status, .notice, .turn, .sheet, #fallback { display: none !important; }
+.screen { padding: 0; min-height: 0; animation: none; }
+.paper { background: none; box-shadow: none; margin: 0; }
+.page { max-width: none; padding: 0; }
+.book { font-size: 11.5pt; line-height: 1.5; }
+.book-cover-page { break-after: page; padding: 2in 0 0; }
+.book-cover-page .cover { background: none; box-shadow: none; color: #000; --gold: #000; width: 100%; aspect-ratio: auto; }
+.book-cover-page .cover-drawing { position: static; height: 3in; }
+.dedication, .book-contents { break-after: page; }
+.book-chapter { break-before: page; }
+.book h2 { margin-top: 1.5in; }
+.book h3 { break-after: avoid; }
+.book-story p { orphans: 2; widows: 2; }
+a { text-decoration: none; }

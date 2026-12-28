@@ -1,0 +1,86 @@
+// Small helpers for building screens out of plain elements. No framework.
+
+import { say } from './words.js';
+
+// h('button', { class: 'btn', onclick: fn }, 'Words') -> element
+export function h(tag, props = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'class') element.className = value;
+    else if (key === 'text') element.textContent = value;
+    else if (key.startsWith('on') && typeof value === 'function') element.addEventListener(key.slice(2), value);
+    else if (key === 'value' || key === 'checked' || key === 'disabled' || key === 'readOnly' || key === 'hidden') element[key] = value;
+    else element.setAttribute(key, value === true ? '' : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    element.append(child);
+  }
+  return element;
+}
+
+export function button(label, onClick, className = '') {
+  return h('button', { type: 'button', class: `btn ${className}`.trim(), onclick: onClick }, label);
+}
+
+// A calm, modal sheet. `build(close)` returns the content.
+export function openSheet(title, build, { onClose } = {}) {
+  const dialog = h('dialog', { class: 'sheet', 'aria-label': title });
+  const close = () => { if (dialog.open) dialog.close(); };
+  dialog.append(h('h2', { class: 'sheet-title' }, title), h('div', { class: 'sheet-body' }, build(close)));
+  dialog.addEventListener('close', () => { dialog.remove(); if (onClose) onClose(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+  document.body.append(dialog);
+  if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+  return { close, dialog };
+}
+
+export function ask(title, explain, yesLabel, noLabel) {
+  return new Promise((resolve) => {
+    let answer = false;
+    openSheet(title, (close) => [
+      explain ? h('p', {}, explain) : null,
+      h('div', { class: 'row' },
+        button(yesLabel, () => { answer = true; close(); }, 'main'),
+        button(noLabel, close)),
+    ], { onClose: () => resolve(answer) });
+  });
+}
+
+export function tell(title, message) {
+  return new Promise((resolve) => {
+    openSheet(title, (close) => [h('p', {}, message), h('div', { class: 'row' }, button(say('close'), close, 'main'))], { onClose: resolve });
+  });
+}
+
+export function when(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) return `Today, ${time}`;
+  const sameYear = date.getFullYear() === today.getFullYear();
+  const day = date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  return `${day}, ${time}`;
+}
+
+export function day(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Settings that must apply before the first paint are mirrored in localStorage.
+const SIZES = 5;
+export function readSettings() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('fb-settings') || '{}');
+    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream' };
+  } catch { return { size: 2, paper: 'cream' }; }
+}
+export function applySettings(settings) {
+  document.documentElement.dataset.size = String(settings.size);
+  document.documentElement.dataset.paper = settings.paper;
+  try { localStorage.setItem('fb-settings', JSON.stringify(settings)); } catch { /* cosmetic only */ }
+}
+export const MAX_SIZE = SIZES;

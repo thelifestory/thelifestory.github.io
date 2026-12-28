@@ -1,0 +1,331 @@
+// Proof that stories are safe on the device. See docs/PLAN.md section 11.
+import { test, expect } from '@playwright/test';
+import { startBook, skipInstall, storyBox, savedLine, waitSaved, stored, wholeBookFile } from './helpers.mjs';
+
+const LONG = 'The house had a blue door and a lemon tree in the yard. '.repeat(20).trim();
+const MIXED = 'नमस्ते दुनिया\nمرحبا بالعالم\n你好，世界\nEmoji 👵🏽📖 and plain English.\n\nA line after a blank line.';
+
+test('first opening leads to a page with a gentle question', async ({ page }) => {
+  await startBook(page);
+  await expect(page.getByText('What is your earliest memory?')).toBeVisible();
+  await expect(page.getByText('Early years')).toBeVisible();
+});
+
+test('words are kept as they are typed, and the book reopens where it was left', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).pressSequentially('I remember the smell of rain on the road.');
+  await waitSaved(page);
+  await page.reload();
+  await expect(storyBox(page)).toHaveValue('I remember the smell of rain on the road.');
+});
+
+test('closed mid-sentence after a moment: the words are there', async ({ page, context }) => {
+  await startBook(page);
+  await storyBox(page).pressSequentially('We lived above the bakery and');
+  await page.waitForTimeout(400);
+  await page.close();
+  const again = await context.newPage();
+  await again.goto('/');
+  await expect(storyBox(again)).toHaveValue('We lived above the bakery and');
+});
+
+test('killed before storage finished: the emergency slot brings the words back', async ({ page, context }) => {
+  await startBook(page);
+  await storyBox(page).fill('My mother sang while she');
+  await page.close(); // no pause at all: the 250 ms save has not run
+  const again = await context.newPage();
+  await again.goto('/');
+  await expect(storyBox(again)).toHaveValue('My mother sang while she');
+  const { stories } = await stored(again);
+  expect(stories.find((s) => s.text === 'My mother sang while she')).toBeTruthy();
+});
+
+test('text put in all at once with no events, the way some dictation tools do it', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).evaluate((el, text) => { el.value = text; }, LONG);
+  await page.waitForTimeout(3000);
+  await waitSaved(page);
+  const { stories } = await stored(page);
+  expect(stories[0].text).toBe(LONG);
+});
+
+test('a whole story replaced in one go: the full version is kept and can be put back', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(LONG);
+  await waitSaved(page);
+  await storyBox(page).fill('Oops');
+  await expect(page.getByText('A lot of this story was just removed.')).toBeVisible();
+  const { versions } = await stored(page);
+  expect(versions.some((v) => v.text === LONG)).toBe(true);
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await expect(storyBox(page)).toHaveValue(LONG);
+  const after = await stored(page);
+  expect(after.stories[0].text).toBe(LONG);
+  expect(after.versions.some((v) => v.text === 'Oops')).toBe(true); // the short one is kept too
+});
+
+test('a story emptied and left is not dropped: it goes to Removed stories with its words', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(LONG);
+  await waitSaved(page);
+  await storyBox(page).fill('');
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await expect(page.getByText('A story was left empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await expect(storyBox(page)).toHaveValue(LONG);
+});
+
+test('a story that never had a word is quietly dropped', async ({ page }) => {
+  await startBook(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await expect(page.getByText('Your stories will be listed here')).toBeVisible();
+  const { stories } = await stored(page);
+  expect(stories.length).toBe(0);
+});
+
+test('removing a story, then putting it back', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('The summer of the flood.');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Remove this story' }).click();
+  await page.getByRole('button', { name: 'Remove it' }).click();
+  await expect(page.getByText('Your stories will be listed here')).toBeVisible();
+  await page.getByRole('button', { name: 'Keeping it safe' }).click();
+  await page.getByRole('button', { name: 'Removed stories' }).click();
+  await expect(page.getByText('What is your earliest memory?')).toBeVisible();
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await expect(storyBox(page)).toHaveValue('The summer of the flood.');
+});
+
+test('bringing back an old version never loses the newer one', async ({ page }) => {
+  await startBook(page);
+  for (const text of ['First telling.', 'Second telling, longer.', 'Third telling, the longest of all.']) {
+    await storyBox(page).fill(text);
+    await waitSaved(page);
+    await page.getByRole('button', { name: 'Contents' }).click();
+    await page.getByRole('button', { name: /^Continue/ }).click();
+  }
+  const before = await stored(page);
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Earlier versions of this story' }).click();
+  await page.getByRole('button', { name: /2 words/ }).first().click();
+  await page.getByRole('button', { name: 'Bring this version back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(storyBox(page)).toHaveValue('First telling.');
+  const after = await stored(page);
+  for (const version of before.versions) {
+    expect(after.versions.find((v) => v.n === version.n)?.text).toBe(version.text);
+  }
+  expect(after.versions.some((v) => v.text === 'Third telling, the longest of all.')).toBe(true);
+  expect(after.versions.length).toBeGreaterThan(before.versions.length);
+});
+
+test('any language and script is kept exactly', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(MIXED);
+  await waitSaved(page);
+  await page.reload();
+  await expect(storyBox(page)).toHaveValue(MIXED);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Read my book' }).click();
+  await expect(page.getByText('مرحبا بالعالم')).toBeVisible();
+});
+
+test('save a copy, wipe everything, bring it back: every character and version matches', async ({ page, browser }) => {
+  await startBook(page, { name: 'Asha Rao', title: 'Rain on the Road' });
+  await storyBox(page).fill(MIXED);
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Add a new story' }).click();
+  await page.getByRole('button', { name: 'Write without a question' }).click();
+  await page.getByLabel('Title of this story').fill('A second story');
+  await storyBox(page).fill(LONG);
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  const before = await stored(page);
+  const file = await wholeBookFile(page);
+
+  const fresh = await browser.newContext({ baseURL: 'http://localhost:4173' }); // a clean device
+  const other = await fresh.newPage();
+  await skipInstall(other);
+  await other.goto('/');
+  await other.getByRole('button', { name: 'I already have a book and want it back' }).click();
+  const chooser = other.waitForEvent('filechooser');
+  await other.getByRole('button', { name: 'Choose the file' }).click();
+  await (await chooser).setFiles({ name: 'Rain on the Road.html', mimeType: 'text/html', buffer: Buffer.from(file, 'utf8') });
+  await other.getByRole('button', { name: 'Close' }).click();
+  await expect(other.getByText('Rain on the Road')).toBeVisible();
+  const after = await stored(other);
+  const pick = (s) => ({ id: s.id, title: s.title, text: s.text, chapterId: s.chapterId, removedAt: s.removedAt });
+  const byId = (a, b) => a.id.localeCompare(b.id);
+  expect(after.stories.map(pick).sort(byId)).toEqual(before.stories.map(pick).sort(byId));
+  const texts = (list) => list.map((v) => `${v.storyId}|${v.title}|${v.text}`).sort();
+  expect(texts(after.versions)).toEqual(texts(before.versions));
+  await fresh.close();
+});
+
+test('bringing in an old copy never pushes newer writing aside', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('The old telling.');
+  await waitSaved(page);
+  const oldFile = await wholeBookFile(page);
+  await storyBox(page).fill('The new telling, written after the copy was made.');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Share or print' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose the file' }).click();
+  await (await chooser).setFiles({ name: 'old.html', mimeType: 'text/html', buffer: Buffer.from(oldFile, 'utf8') });
+  await page.getByRole('button', { name: 'Add the stories from the other book to this one' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  const { stories, versions } = await stored(page);
+  expect(stories[0].text).toBe('The new telling, written after the copy was made.');
+  expect(versions.some((v) => v.text === 'The old telling.')).toBe(true);
+});
+
+test('a file that is not a book changes nothing', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('Still here.');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Share or print' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose the file' }).click();
+  await (await chooser).setFiles({ name: 'holiday.html', mimeType: 'text/html', buffer: Buffer.from('<html><body>Not a book</body></html>') });
+  await expect(page.getByText('That file is not a Family Book copy')).toBeVisible();
+  const { stories } = await stored(page);
+  expect(stories.map((s) => s.text)).toEqual(['Still here.']);
+});
+
+test('a second window on the same device cannot write over the first', async ({ page, context }) => {
+  await startBook(page);
+  await storyBox(page).fill('Written in the first window.');
+  await waitSaved(page);
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(second.getByText('Your book is open in another window.')).toBeVisible();
+  await expect(storyBox(second)).not.toBeEditable();
+  await storyBox(page).fill('Written in the first window, and then some more.');
+  await waitSaved(page);
+  const { stories } = await stored(page);
+  expect(stories[0].text).toBe('Written in the first window, and then some more.');
+});
+
+test('when the device refuses to save, the book says so, keeps the words, and recovers', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('Saved before the trouble.');
+  await waitSaved(page);
+  await page.evaluate(() => {
+    window.__put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+  });
+  await storyBox(page).fill('Saved before the trouble. And this came after.');
+  await expect(savedLine(page)).toContainText('This could not be saved');
+  await expect(savedLine(page)).not.toContainText('Saved on this');
+  await expect(storyBox(page)).toHaveValue('Saved before the trouble. And this came after.');
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.__put; });
+  await expect(savedLine(page)).toContainText('Saved on this', { timeout: 10000 });
+  const { stories } = await stored(page);
+  expect(stories[0].text).toBe('Saved before the trouble. And this came after.');
+});
+
+test('the rescue page can save the writing without the app', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('Words the rescue page must find.');
+  await waitSaved(page);
+  // Desktop Safari offers a share sheet; this test checks the plain download path.
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
+  await page.goto('/rescue.html');
+  await expect(page.getByText('1 story was found on this device.')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save a copy of my writing' }).click();
+  const path = await (await download).path();
+  const fs = await import('node:fs/promises');
+  expect(await fs.readFile(path, 'utf8')).toContain('Words the rescue page must find.');
+});
+
+test('the rescue page does not create an empty book on a clean device', async ({ page }) => {
+  await skipInstall(page);
+  await page.goto('/rescue.html');
+  await expect(page.getByText('No writing was found on this device.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Start my book' })).toBeVisible();
+  await startBook(page);
+  await storyBox(page).fill('It still works.');
+  await waitSaved(page);
+});
+
+test('nothing is sent anywhere except the book\'s own address', async ({ page }) => {
+  const elsewhere = [];
+  page.on('request', (request) => { if (!request.url().startsWith('http://localhost:4173/') && !request.url().startsWith('blob:') && !request.url().startsWith('data:')) elsewhere.push(request.url()); });
+  await startBook(page);
+  await storyBox(page).fill(LONG);
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Read my book' }).click();
+  expect(elsewhere).toEqual([]);
+});
+
+test('drawing on the cover is kept', async ({ page }) => {
+  await skipInstall(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start my book' }).click();
+  await page.getByRole('button', { name: 'Draw on the cover' }).click();
+  const surface = page.getByRole('img', { name: 'Draw on your cover' });
+  const box = await surface.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Open my book' }).click();
+  const drawing = await page.evaluate(async () => (await (await import('/js/store.js')).getMeta('book')).drawing);
+  expect(drawing.strokes.length).toBe(1);
+  expect(drawing.strokes[0].points.length).toBeGreaterThan(2);
+});
+
+test('the offline list names every file the app needs', async ({ page }) => {
+  const fs = await import('node:fs/promises');
+  const sw = await fs.readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const listed = [...sw.matchAll(/'((?:js|css|fonts|icons)\/[^']+|[\w.-]+\.(?:html|webmanifest))'/g)].map((m) => m[1]);
+  for (const folder of ['js', 'css', 'icons']) {
+    for (const name of await fs.readdir(new URL(`../${folder}/`, import.meta.url))) {
+      if (name.startsWith('.')) continue;
+      expect(listed, `${folder}/${name} is missing from sw.js`).toContain(`${folder}/${name}`);
+    }
+  }
+  for (const file of listed) {
+    const response = await page.request.get(`/${file}`);
+    expect(response.status(), file).toBe(200);
+  }
+});
+
+test('with no internet, the installed book still opens and saves', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright cannot take WebKit offline with a service worker; proven on a real iPhone instead.');
+  await page.addInitScript(() => { try { localStorage.setItem('fb-offline-test', '1'); } catch {} });
+  await startBook(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await storyBox(page).fill('Written with no internet at all.');
+  await waitSaved(page);
+  await page.reload();
+  await expect(storyBox(page)).toHaveValue('Written with no internet at all.');
+});
+
+test('a gift link puts the note in the front of the book', async ({ page }) => {
+  await skipInstall(page);
+  const code = Buffer.from(JSON.stringify({ name: 'Sam', note: 'For you, with love.', email: '' })).toString('base64url');
+  await page.goto(`/#gift=${code}`);
+  await expect(page.getByText('Sam has given you a book')).toBeVisible();
+  await page.getByRole('button', { name: 'Start my book' }).click();
+  await page.getByRole('button', { name: 'Open my book' }).click();
+  await expect(page.getByText('For you, with love.')).toBeVisible();
+});
+
+test('in a browser, the book first asks to be installed', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'A book for your life story' })).toBeVisible();
+});

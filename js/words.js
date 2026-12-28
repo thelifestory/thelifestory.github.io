@@ -1,0 +1,271 @@
+// Every word shown on screen lives here, so wording can be fixed or translated in one place.
+// {device} becomes phone, tablet or computer. {helper} is the name from the gift link.
+// House rules: short, warm, plain. No jargon. No em dashes or en dashes.
+
+export const WORDS = {
+  appName: 'My Book',
+
+  // Welcome
+  welcomeTitle: 'Welcome',
+  welcomeGift: '{helper} has given you a book to write your life story in.',
+  welcomePlain: 'This is a book for you to write your life story in.',
+  startBook: 'Start my book',
+  haveBook: 'I already have a book and want it back',
+
+  // Installing (shown in a browser, before the book is on the Home Screen)
+  installTitle: 'A book for your life story',
+  installWhy: 'First, put it on your Home Screen. Then it opens with one tap, works without the internet, and keeps your writing safe on this {device}.',
+  installIos: [
+    'Tap the Share button, a square with an arrow pointing up. If you cannot see it, tap the ••• button first, then Share.',
+    'Scroll down and tap Add to Home Screen.',
+    'If you see Open as Web App, leave it turned on. Then tap Add.',
+    'Go to your Home Screen and tap My Book.',
+  ],
+  installLost: 'Cannot find Add to Home Screen? This page may have opened inside another app. Look for Open in Safari, or copy the link, open Safari, and paste it into the address bar.',
+  installBestSafari: 'This works best in Safari.',
+  copyLink: 'Copy the link',
+  linkCopied: 'The link is copied. Now open Safari and paste it into the address bar.',
+  linkNotCopied: 'The link could not be copied. Press and hold the address at the top of this page to copy it.',
+  installButton: 'Install My Book',
+  installMenuChrome: 'Open the browser menu (the three dots at the top right) and choose Install, or Save and share, then Install page as app.',
+  installMacSafari: 'In the menu at the top of the screen, choose File, then Add to Dock.',
+  installFirefox: 'Firefox cannot install this book as an app. You can write here in Firefox, or open this link in Chrome, Edge or Safari to install it.',
+  installWhy2: 'Installing it puts My Book on this {device} like any other app, and it works without the internet.',
+  writeInBrowser: 'Not now. Let me write here in the browser.',
+  cannotInstall: 'I cannot do this. Let me write here instead.',
+  safariWarnTitle: 'Write here in Safari?',
+  safariWarn: 'You can write here, and it will be saved on this {device}. If you add the book to your Home Screen later, it will start empty, and you will need to bring your writing across with Save a copy. It is easier to add it now.',
+  writeHereAnyway: 'Write here anyway',
+  inSafariLine: 'You are writing in Safari. To keep your book safest, add it to your Home Screen.',
+  how: 'How',
+
+  // Cover
+  coverTitle: 'This book is yours',
+  coverName: 'Your name, as you would like it on the cover',
+  coverBookTitle: 'A title for your book',
+  coverColour: 'The colour of the cover',
+  coverLater: 'You can change all of this later.',
+  openBook: 'Open my book',
+  saveCover: 'Done',
+  drawOnCover: 'Draw on the cover',
+  defaultTitle: 'My Story',
+  covers: { forest: 'Forest', wine: 'Wine', midnight: 'Midnight', charcoal: 'Charcoal' },
+
+  // Drawing
+  drawTitle: 'Draw on your cover',
+  drawHint: 'Use your finger or the mouse. Write a title in your own hand, or draw anything you like.',
+  penThin: 'Thin pen', penMedium: 'Medium pen', penThick: 'Thick pen',
+  undo: 'Undo',
+  startAgain: 'Start again',
+  startAgainAsk: 'Clear the whole drawing and start again?',
+  startAgainYes: 'Clear it',
+  startAgainNo: 'Keep it',
+
+  // Dedication and how it works
+  turnPage: 'Turn the page',
+  howTitle: 'How this book works',
+  how1: 'Pick a question, or write whatever you like, in any order.',
+  how2Touch: 'Type, or tap the microphone on your keyboard and just talk.',
+  how2Computer: 'Type, or just talk.',
+  how3: 'Everything is kept as you go. There is no save button.',
+  how4: 'There is no right way to do this, and no hurry.',
+  startWriting: 'Start writing',
+
+  // Writing page
+  contents: 'Contents',
+  textSize: 'Text size',
+  more: 'More',
+  differentQuestion: 'A different question',
+  titlePlaceholder: 'Give this story a title (if you like)',
+  titleLabel: 'Title of this story',
+  pagePlaceholderTouch: 'Start anywhere. Type, or tap the microphone on your keyboard and talk.',
+  pagePlaceholderComputer: 'Start anywhere. Type, or talk.',
+  pageLabel: 'Your story',
+  previousStory: 'Previous story',
+  nextStory: 'Next story',
+  addStory: 'Add a new story',
+
+  // The status line. It must always be true.
+  saving: 'Saving…',
+  savedDevice: 'Saved on this {device}',
+  saveFailed: 'This could not be saved on this {device}. Please keep the book open.',
+  saveCopyNow: 'Save a copy now',
+  otherWindow: 'Your book is open in another window.',
+  writeHere: 'Write here instead',
+
+  // Calm notices
+  bigRemoval: 'A lot of this story was just removed. The full version is kept.',
+  putItBack: 'Put it back',
+  emptiedStory: 'A story was left empty, so it was moved to Removed stories. Its words are kept.',
+  storageLow: 'This {device} is almost out of space, so new writing may not be saved.',
+  whatToDo: 'What to do',
+  close: 'Close',
+  onlyHere: 'Your writing is kept on this {device} only for now. Tap Save a copy now and then to keep a spare.',
+
+  // Text size sheet
+  smaller: 'A smaller',
+  bigger: 'A bigger',
+  sizeSample: 'The house had a blue door and a lemon tree.',
+  paper: 'Paper',
+  papers: { cream: 'Cream', white: 'White', night: 'Night' },
+  done: 'Done',
+
+  // More sheet
+  howToTalk: 'How to talk instead of typing',
+  earlierVersions: 'Earlier versions of this story',
+  moveStory: 'Move this story',
+  removeStory: 'Remove this story',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  moveToChapter: 'Move to another chapter',
+  removeAsk: 'Remove this story from your book?',
+  removeExplain: 'It is not thrown away. You can put it back any time from Removed stories.',
+  removeYes: 'Remove it',
+  removeNo: 'Keep it',
+
+  // Contents
+  by: 'by',
+  continueWith: 'Continue: {title}',
+  progressNone: 'Your stories will be listed here as you write them.',
+  progressOne: 'You have written 1 story, about {pages}.',
+  progressMany: 'You have written {stories} stories, about {pages}.',
+  onePage: '1 page',
+  manyPages: '{n} pages',
+  addStoryHere: 'Add a story here',
+  addChapter: 'Add a chapter',
+  chapterName: 'Name of the chapter',
+  renameChapter: 'Rename this chapter',
+  removeChapter: 'Remove this empty chapter',
+  readBook: 'Read my book',
+  shareOrPrint: 'Share or print',
+  keepingSafe: 'Keeping it safe',
+  help: 'Help',
+  changeCover: 'Change the cover',
+  save: 'Save',
+  cancel: 'Cancel',
+
+  // Picking a question
+  pickTitle: 'What would you like to write about?',
+  noQuestion: 'Write without a question',
+  written: '(written)',
+  whichChapter: 'Which chapter does this belong in?',
+  decideLater: 'I will decide later',
+  writeAStory: 'Write a story',
+
+  // Reading
+  nothingToRead: 'There is nothing to read yet. Your stories will appear here as you write them.',
+  editStory: 'Edit this story',
+
+  // Share or print
+  shareIntro: 'Everything in your book is private until you choose to share it.',
+  makeBookTitle: 'Make a book to print or send',
+  makeBook: 'Make the book',
+  makeBookExplain: 'This opens your {device}\'s print screen, where you can print it or keep it as a PDF file to send.',
+  makeBookComputer: 'On the print screen, choose Save as PDF.',
+  saveCopyTitle: 'Save a copy of my whole book',
+  saveCopyExplain: 'One file with everything in it. Keep it anywhere, or send it to someone you trust. It opens in any web browser, and this app can read it back in.',
+  saveCopy: 'Save a copy',
+  copySaved: 'Your copy has been made.',
+  copyFailed: 'The copy could not be made. Your writing is still safe on this {device}. Please try again.',
+  bringBackTitle: 'Bring a book back from a file',
+  chooseFile: 'Choose the file',
+  notABook: 'That file is not a Family Book copy, so nothing was changed. Look for a file with your book\'s title in its name.',
+  damagedBook: 'Part of that file could not be read, so nothing was changed. If you have another copy, try that one.',
+  broughtBack: 'Done. {added} stories were added. Nothing already in your book was changed.',
+  broughtBackVersions: ' Where a story was different in the file, the file\'s version is kept under Earlier versions.',
+  alreadyHasBook: 'This {device} already has a book with writing in it.',
+  addStoriesFromOther: 'Add the stories from the other book to this one',
+
+  // Keeping it safe
+  onThisDevice: 'On this {device}',
+  allSavedNone: 'Nothing has been written yet.',
+  allSavedOne: 'Your 1 story is saved here.',
+  allSavedMany: 'All {n} stories are saved here.',
+  driveTitle: 'In your Google Drive',
+  driveSoon: 'Saving a second copy in your own Google Drive is coming soon. It will arrive by itself. Until then, your writing is kept on this {device} only, so tap Save a copy now and then.',
+  earlierDays: 'Earlier days of my book',
+  removedStories: 'Removed stories',
+  nothingRemoved: 'No stories have been removed.',
+  nothingThrownAway: 'Nothing here is thrown away.',
+  removedOn: 'removed {date}',
+  readIt: 'Read it',
+  newDevice: 'Moving to a new phone or computer',
+  newDeviceSteps: [
+    'On the old {device}, open Share or print and tap Save a copy. Send the file to yourself, for example by email.',
+    'On the new one, open the link to this book and add it to the Home Screen.',
+    'Tap "I already have a book and want it back", then choose the file.',
+  ],
+  keepPromiseYes: 'This {device} has promised to keep your writing.',
+  keepPromiseNo: 'This {device} may clear stored writing if it runs very low on space. Saving a copy protects you.',
+
+  // Earlier versions
+  versionsTitle: 'Earlier versions',
+  versionNow: 'this is what is in your book now',
+  noVersions: 'There are no earlier versions of this story yet.',
+  bringVersionBack: 'Bring this version back',
+  versionBroughtBack: 'Done. This is now the story in your book. The version you had a moment ago is kept here too.',
+  wordsOne: '1 word',
+  wordsMany: '{n} words',
+  fromFile: 'from a saved copy',
+
+  // Getting a book back
+  getBackTitle: 'Get your book back',
+  fromFileTitle: 'From a file',
+  fromFileExplain: 'If you have a copy of your book as a file, choose it here.',
+  fromDriveSoon: 'Getting a book back from Google Drive is coming soon.',
+  bookIsBack: 'Your book is back. {n} stories.',
+  goBack: 'Go back',
+
+  // Help
+  helpTalk: 'How to talk instead of typing',
+  helpBigger: 'Make the text bigger',
+  helpWhere: 'Where is my writing kept?',
+  helpNewPhone: 'I have a new phone',
+  helpWrong: 'Something looks wrong',
+  version: 'This is Family Book, version {version}.',
+  talk: {
+    ios: 'Tap the page so the keyboard appears. Tap the microphone at the bottom of the keyboard and talk. Tap it again when you have finished. No microphone? Open Settings, then General, then Keyboard, and turn on Enable Dictation.',
+    android: 'Tap the page so the keyboard appears. Tap the microphone on the keyboard and talk.',
+    mac: 'Click on the page. Choose Edit, then Start Dictation, from the menu at the top of the screen.',
+    windows: 'Click on the page. Hold the Windows key and press H.',
+    other: 'Click on the page, then start your computer\'s dictation.',
+    tools: 'If you use another talking tool, such as Wispr Flow, it works here too. Click on the page first.',
+  },
+  wrongIntro: 'Your writing is kept on this {device} even when something else goes wrong.',
+  wrong1: 'Save a copy of your whole book. Do this first. It gives you a file with everything in it.',
+  wrong2: 'Close the book and open it again.',
+  wrong3Helper: 'If it is still wrong, tell {helper} what you see on the screen.',
+  wrong3Plain: 'If it is still wrong, ask someone you trust to look at it with you.',
+
+  tooOld: 'This {device}\'s browser is too old for the book. Please update it, or open the link on another device. Nothing has been lost.',
+};
+
+export function detectDevice() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return 'phone';
+  if (/iPad|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'tablet';
+  return 'computer';
+}
+
+export function detectSystem() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua)) return 'mac';
+  if (/Windows/.test(ua)) return 'windows';
+  return 'other';
+}
+
+let helper = '';
+export function setHelper(name) { helper = name || ''; }
+export function hasHelper() { return Boolean(helper); }
+
+export function say(key, values = {}) {
+  const template = typeof key === 'string' && key in WORDS ? WORDS[key] : key;
+  return String(template).replace(/\{(\w+)\}/g, (whole, name) => {
+    if (name in values) return values[name];
+    if (name === 'device') return detectDevice();
+    if (name === 'helper') return helper;
+    return whole;
+  });
+}

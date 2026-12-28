@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Make a gift link</title>
+<link rel="stylesheet" href="../css/book.css">
+</head>
+<body>
+<main class="screen centre">
+<article class="paper card">
+<h1>Make a gift link</h1>
+<p>Fill this in once for each person you are giving a book to. Nothing you type here is sent anywhere. It only builds a link.</p>
+<label for="name">Your name, as they call you</label>
+<input id="name" type="text" maxlength="60" autocomplete="off">
+<label for="note">A note for the front of their book (optional)</label>
+<input id="note" type="text" maxlength="500" autocomplete="off">
+<label for="email">Your email, if they agree to you keeping a safety copy (optional)</label>
+<input id="email" type="text" maxlength="120" autocomplete="off" inputmode="email">
+<div class="stack"><button id="make" type="button" class="btn main big">Make the link</button></div>
+<div id="result" hidden>
+<label for="link">The link</label>
+<input id="link" type="text" readonly>
+<div class="stack"><button id="copy" type="button" class="btn">Copy the link</button></div>
+<p id="copied" class="soft" hidden>Copied.</p>
+<p class="soft">Send this link to one person. Anyone who opens it gets their own empty book on their own device. Nothing they write is in the link.</p>
+</div>
+</article>
+</main>
+<script src="gift.js"></script>
+</body>
+</html>
