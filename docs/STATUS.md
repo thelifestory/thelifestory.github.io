@@ -37,7 +37,7 @@ Scheduled in the plan's stages 3 to 5. None of these can be settled by reading.
 
 ## David's answers (2026-12-28)
 
-Each parent has an iPhone and probably a Windows laptop, not shared. English. Probably have Google accounts. Gift date: 2026-12-29 at the latest. Recorded in plan section 0.1, with a gift-day cut.
+Each parent has an iPhone and probably a Windows laptop, not shared. English. Probably have Google accounts. Gift date: 2026-12-29 at the latest. Recorded in plan section 0.1, with a gift-day cut. Also asked for: drawing on the cover with finger or mouse (added to the plan), and one book across all their devices through an account (already the design, through their Google account; now built straight after the gift-day cut).
 
 ## Waiting on David
 
