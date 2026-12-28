@@ -35,16 +35,15 @@ Scheduled in the plan's stages 3 to 5. None of these can be settled by reading.
 | Does David own the files his script creates, and can a parent's account not remove them? | 5 |
 | Does GitHub Pages publish from a branch with Actions switched off? | 3 |
 
+## David's answers (2026-12-28)
+
+Each parent has an iPhone and probably a Windows laptop, not shared. English. Probably have Google accounts. Gift date: 2026-12-29 at the latest. Recorded in plan section 0.1, with a gift-day cut.
+
 ## Waiting on David
 
 1. Approval of the plan.
-2. Answers, if he has them (defaults are used otherwise):
-   - Parents' devices. Default: design for iPhone first, the hardest case; everything else is covered.
-   - Do the parents share one device? Default: no, each has their own.
-   - Languages. Default: screens in English; stories in any language.
-   - Do both parents have Google accounts? Default: yes or David helps make them; the book works without one, with less protection.
-   - A gift date. Default: none; stages go in order.
-3. Later, at stage 3: a permanent name for the address, and about 30 minutes of clicking through GitHub and Google setup with step-by-step instructions.
+2. One decision: may the parents start writing real stories on gift day, before Google Drive saving exists? (Plan 0.1 says what that risks.)
+3. At the online step: a permanent name for the address, and clicking through GitHub setup with step-by-step instructions.
 
 ## Next
 

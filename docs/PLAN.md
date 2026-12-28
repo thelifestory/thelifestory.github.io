@@ -33,6 +33,20 @@ Words used here: a **book** has **chapters** (parts of life). A chapter holds **
 
 **What can only be proven on real devices and accounts** is listed in sections 9 and 11, and scheduled in stages 3 to 5.
 
+### 0.1 David's answers (2026-12-28) and what they change
+
+- **Devices:** each parent has an iPhone and probably a Windows laptop. Nobody shares a device. So each book will live on two devices, which makes the two-device rules (6.6) part of normal use, not an edge case. Windows install is through Edge or Chrome.
+- **Language:** English for both. Stories in any language still work.
+- **Google accounts:** probably yes.
+- **Organising:** there is no AI and nothing is sorted by a machine. Reason: an AI would either cost money for ever or send their stories to a company, and it is one more thing to break. Organising is done by the book's shape instead: picking a question puts the story in that part of life, stories sit in the order written, and they can rename any chapter, add their own, and move a story with plain buttons (2.5, 2.6). They never have to organise anything.
+- **Cover:** the title and name are whatever they type. Drawing the title by hand is not in the plan; it can be added later as a picture on the cover if David wants it.
+- **Hosting:** GitHub serves the app, not David's laptop. The laptop can be off or gone. Installed books also open with no internet at all.
+- **Gift date: 2026-12-29 at the latest.** The full plan cannot be built and proven by then, because several proofs need real phones over days. So there is a gift-day cut:
+
+**Gift-day cut.** Stages 1 and 3 first, trimmed: the writing page, questions, contents, cover, gift note, saving on the device, versions, Removed stories, Save a copy, the rescue page, a simple scrolling reading view, then online at the permanent address and installable. Page turning, print layout, Google Drive, and David's safety copy follow as updates. Updates arrive by themselves and do not touch what is written, as long as the address never changes, so **the permanent address must be chosen before the gift**.
+
+What this costs, honestly: until Google Drive is added, each parent's writing lives only on the device they wrote it on, the iPhone and the laptop do not see each other's stories, and an iPhone can clear a web app's storage in rare cases. The brief said nobody writes real stories before Drive saving passes its tests. Giving the gift before then breaks that rule, so it is David's decision. If he says yes, the book shows a calm line until Drive exists: "Your writing is kept on this {device} only for now. Tap Save a copy now and then to keep a spare.", and the parents are asked to write on one device until then.
+
 ## 1. The three people this is designed for
 
 **A parent.** Gets a link from their child. Is not sure what it is. May be on a phone with large text turned on, may type slowly, may prefer to talk. Might write for a week, stop for three months, and come back. Might get a new phone in two years. Must never see a word disappear, a login wall, or a screen they do not understand.
