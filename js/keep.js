@@ -3,7 +3,7 @@
 // Nothing here removes words. See docs/PLAN.md sections 6.5 to 6.7.
 
 import { transact, done, getMeta, setMeta, getAll } from './store.js';
-import { deviceId, isBigRemoval } from './book.js';
+import { deviceId, isBigRemoval, saveBook } from './book.js';
 import { collect, toHtml } from './bookfile.js';
 import { detectDevice } from './words.js';
 
@@ -159,7 +159,7 @@ async function bookDetails() {
 }
 const detailsPrint = async (details) => sha(JSON.stringify(ordered({ book: details.book, chapters: details.chapters })));
 
-// For each of these the later change wins; equal times fall back to a fixed order so devices agree.
+// The later change wins; equal times fall back to a fixed order so devices agree.
 function later(a, b) {
   if (!a) return b;
   if (!b) return a;
@@ -167,22 +167,39 @@ function later(a, b) {
   if (x !== y) return x > y ? a : b;
   return JSON.stringify(ordered(a)) >= JSON.stringify(ordered(b)) ? a : b;
 }
+
+const same = (a, b) => JSON.stringify(ordered(a ?? null)) === JSON.stringify(ordered(b ?? null));
+const max = (a, b) => ((a || '') >= (b || '') ? a : b);
+
+// Title, name, cover, drawing and sharing are each decided on their own time.
+export function mergeBook(a, b) {
+  const book = { id: b.id, times: {} };
+  const drawings = [...(a.earlierDrawings || []), ...(b.earlierDrawings || [])];
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (['id', 'times', 'earlierDrawings'].includes(key)) continue;
+    if (key === 'changeCount' || key === 'updatedAt') { book[key] = max(a[key], b[key]); continue; }
+    const [x, y] = [a.times?.[key] || '', b.times?.[key] || ''];
+    if (max(x, y)) book.times[key] = max(x, y);
+    const mine = x !== y ? x > y : JSON.stringify(ordered(a[key] ?? null)) >= JSON.stringify(ordered(b[key] ?? null));
+    book[key] = (mine ? a : b)[key] ?? null;
+    const other = (mine ? b : a)[key];
+    if (key === 'drawing' && other?.strokes?.length && !same(other, book.drawing)) drawings.push({ clearedAt: max(x, y) || max(a.createdAt, b.createdAt), drawing: other });
+  }
+  const seen = new Map(drawings.map((d) => [JSON.stringify(ordered(d.drawing)), d]));
+  if (seen.size) book.earlierDrawings = [...seen.keys()].sort().map((key) => seen.get(key));
+  return book;
+}
+
 export function mergeDetails(remote, { takeTheirBook = false } = {}) {
   return transact(['meta', 'chapters'], 'readwrite', async (tx) => {
     const meta = tx.objectStore('meta');
     const chapters = tx.objectStore('chapters');
     const mine = await done(meta.get('book'));
-    let book = !mine || takeTheirBook ? remote.book : later(mine, remote.book);
-    const loser = mine && book !== mine ? mine : remote.book;
-    // A drawing that lost is kept with the earlier drawings.
-    if (loser?.drawing?.strokes?.length && JSON.stringify(loser.drawing) !== JSON.stringify(book.drawing)) {
-      const earlier = book.earlierDrawings || [];
-      if (!earlier.some((e) => JSON.stringify(e.drawing) === JSON.stringify(loser.drawing))) {
-        book = { ...book, earlierDrawings: [...earlier, { clearedAt: now(), drawing: loser.drawing }], updatedAt: now() };
-      }
-    }
-    if (mine?.helperEmail && !book.helperEmail) {
-      book = { ...book, helperEmail: mine.helperEmail, helperName: book.helperName || mine.helperName, updatedAt: now() };
+    let book = remote.book;
+    if (mine && !takeTheirBook) book = mergeBook(mine, remote.book);
+    if (mine && takeTheirBook) {
+      if (mine.drawing?.strokes?.length) book = { ...book, earlierDrawings: [...(book.earlierDrawings || []), { clearedAt: now(), drawing: mine.drawing }] };
+      if (mine.helperEmail && !book.helperEmail) book = { ...book, helperEmail: mine.helperEmail, helperName: book.helperName || mine.helperName, times: { ...book.times, helperEmail: now(), helperName: now() } };
     }
     meta.put(book, 'book');
     for (const chapter of remote.chapters || []) {
@@ -224,12 +241,14 @@ export class Keeper {
     const book = await getMeta('book');
     if (!book) return;
 
-    if (!(await this.store.alive(state.rootId))) {
-      const lost = Boolean(state.rootId);
-      const places = await this.store.makeFolders(book);
-      state = { account: state.account, ...places, files: {}, docs: {} };
+    if (!(await this.store.inPlace(state))) {
+      const before = state.rootId;
+      state = { ...state, ...await this.store.makeFolders(book) };
       await writeState(state);
-      if (lost) this.notice({ kind: 'folder-remade' });
+      pull = true; // what was in the missing folder is noticed below, and made again
+      if (before) this.notice({ kind: 'folder-remade' });
+      // A new main folder is not shared with anyone. Say so, and never share again without asking.
+      if (before && before !== state.rootId && book.helperShare?.answer === 'yes') await saveBook({ helperShare: { answer: 'ended', at: now() } });
     }
 
     const held = new Set(); // stories left alone this time
@@ -239,8 +258,11 @@ export class Keeper {
     }
     await this.pushStories(state, device, held);
     await this.pushDetails(state);
-    await this.pushHistory(state);
+    // Trouble with the day's file must not hold up the readable documents.
+    let trouble = null;
+    try { await this.pushHistory(state); } catch (error) { if (error.kind !== 'trouble') throw error; trouble = error; }
     await this.pushDocs(state, held);
+    if (trouble) throw trouble;
     state.lastSavedAt = now();
     await writeState(state);
     this.changed(state);
@@ -254,35 +276,63 @@ export class Keeper {
 
   async pull(state, device, held) {
     const remoteDetails = await this.store.getDetails(state);
+    if (!remoteDetails) Object.assign(state, { detailsId: null, detailsHead: null, detailsSent: null }); // gone, so make it again
     if (remoteDetails && remoteDetails.head !== state.detailsHead) {
       await mergeDetails(remoteDetails.data);
       Object.assign(state, { detailsId: remoteDetails.id, detailsHead: remoteDetails.head, detailsSent: await detailsPrint(remoteDetails.data) });
       await writeState(state);
     }
 
-    const files = await this.store.listStories(state);
+    // One file per story. If two were ever made, all devices settle on the same one
+    // and the words in the other are brought in like any other change.
+    const files = (await this.store.listStories(state)).sort((a, b) => a.id.localeCompare(b.id));
+    const chosen = new Map();
+    for (const file of files) if (!chosen.has(file.storyId)) chosen.set(file.storyId, file.id);
+
+    // Known files that are gone (deleted, or in the trash) must be made again, not called saved.
+    const listed = new Set(files.map((f) => f.id));
+    for (const [storyId, known] of Object.entries(state.files)) {
+      if (!listed.has(known.id) && !known.making && !(await this.store.headOf(known.id))) delete state.files[storyId];
+    }
+    await writeState(state);
+
     let seen = 0;
     for (const file of files) {
       this.progress(++seen, files.length);
+      const extra = chosen.get(file.storyId) !== file.id;
       const known = state.files[file.storyId];
-      if (known && known.head === file.head) continue;
+      if (extra ? state.extras?.[file.id] === file.head : known?.id === file.id && known.head === file.head) continue;
       const remote = readStoryFile(await this.store.read(file.id));
       if (!remote || remote.id !== file.storyId) continue;
       if (remote.writer !== device && !(await this.free(remote.id))) { held.add(remote.id); continue; }
-      const outcome = await applyIncoming(remote, known?.sent, device);
-      state.files[remote.id] = { id: file.id, head: file.head, sent: outcome.count };
+      const outcome = await applyIncoming(remote, extra ? undefined : known?.sent, device);
+      if (extra) state.extras = { ...state.extras, [file.id]: file.head };
+      else state.files[remote.id] = { id: file.id, head: file.head, sent: outcome.count };
       await writeState(state);
       if (['adopted', 'clash', 'details'].includes(outcome.result) && this.openStory()?.id === remote.id) this.swapped(remote.id);
       if (outcome.shrunk) this.notice({ kind: 'shrunk', id: remote.id });
     }
 
-    for (const doc of await this.store.listDocs(state)) {
+    const docs = await this.store.listDocs(state);
+    for (const [storyId, known] of Object.entries(state.docs)) {
+      if (!docs.some((d) => d.id === known.id) && !(await this.store.modifiedOf(known.id))) delete state.docs[storyId];
+    }
+    const looked = new Set();
+    for (const doc of docs) {
+      if (looked.has(doc.storyId)) continue;
+      looked.add(doc.storyId);
       const known = state.docs[doc.storyId] || {};
       if (known.modified === doc.modified) continue;
       let edited = false;
       if (doc.print) {
         const text = plain(await this.store.readDoc(doc.id));
-        if ((await sha(squash(text))) !== doc.print) {
+        const print = await sha(squash(text));
+        const ours = print === doc.print || print === doc.back;
+        if (!ours && !doc.checked) {
+          // Our own upload that was interrupted before it could be checked. Never treat it as
+          // someone's edit; keep the words as an earlier version in case it was one.
+          await transact(['versions'], 'readwrite', (tx) => keepVersion(tx, doc.storyId, { title: '', text: text.replace(/\n+$/, '') }, 'google-docs'));
+        } else if (!ours) {
           if (!(await this.free(doc.storyId))) { held.add(doc.storyId); continue; }
           const outcome = await applyDocEdit(doc.storyId, text.replace(/\n+$/, ''), state.files[doc.storyId]?.sent);
           edited = true;
@@ -305,11 +355,20 @@ export class Keeper {
       if (!story || !hasWords(story)) continue;
       const known = state.files[id];
       if (known && known.sent === story.changeCount) continue;
-      const head = known ? await this.store.headOf(known.id) : null;
+      const head = known?.id ? await this.store.headOf(known.id) : null;
       if (head && head !== known.head) { this.again = true; held.add(id); continue; } // changed elsewhere: look first
-      const saved = head
-        ? await this.store.updateStory(known.id, storyFile(story, device))
-        : await this.store.createStory(state, id, storyFile(story, device));
+      let saved;
+      if (head) saved = await this.store.updateStory(known.id, storyFile(story, device));
+      else {
+        // The id is written down first. If the answer is lost, the next try finds the same file.
+        const fileId = known?.making ? known.id : await this.store.newId();
+        state.files[id] = { id: fileId, making: true };
+        await writeState(state);
+        try { saved = await this.store.createStory(state, id, storyFile(story, device), fileId); } catch (error) {
+          if (/^trouble 409/.test(error.message)) { delete state.files[id]; await writeState(state); } // that id is used up: take a new one next time
+          throw error;
+        }
+      }
       state.files[id] = { id: saved.id, head: saved.head, sent: story.changeCount };
       await writeState(state);
       this.changed(state);
@@ -360,17 +419,24 @@ export class Keeper {
       const modified = known ? await this.store.modifiedOf(known.id) : null;
       if (modified && modified !== known.modified) { this.again = true; continue; } // edited just now: look first
       if (modified && known.edited) await this.store.copyAside(state, known.id, `${name} (edited in Google Docs ${localDay()})`);
-      const id = modified ? await this.store.updateDoc(known.id, name, story.text) : await this.store.createDoc(state, story.id, name, story.text);
-      // The fingerprint is of what Google gives back, so its own small changes are not mistaken for a person's.
-      const print = await sha(squash(await this.store.readDoc(id)));
-      state.docs[story.id] = { id, modified: await this.store.markDoc(id, print), name, print, sent: story.changeCount, edited: false };
+      const print = await sha(squash(story.text));
+      let id = modified ? known.id : null;
+      if (!id) { // look again before making one, in case an earlier try did arrive
+        const there = (await this.store.listDocs(state)).find((d) => d.storyId === story.id);
+        if (there && there.id !== known?.id) { this.again = true; continue; }
+        id = await this.store.createDoc(state, story.id, name, story.text, print);
+      } else await this.store.updateDoc(id, name, story.text, print);
+      // Also remember the words as Google gives them back, so its own small changes are not mistaken for a person's.
+      const back = await sha(squash(await this.store.readDoc(id)));
+      state.docs[story.id] = { id, modified: await this.store.markDoc(id, back), name, print, sent: story.changeCount, edited: false };
       await writeState(state);
     }
   }
 }
 
-// How many stories are not yet confirmed by Drive.
+// How much is not yet confirmed by Drive: stories, plus one if the title, cover or chapters changed.
 export async function waitingCount() {
   const [state, stories] = await Promise.all([readState(), getAll('stories')]);
-  return stories.filter((s) => hasWords(s) && state.files[s.id]?.sent !== s.changeCount).length;
+  const details = await detailsPrint(await bookDetails());
+  return stories.filter((s) => hasWords(s) && state.files[s.id]?.sent !== s.changeCount).length + (details === state.detailsSent ? 0 : 1);
 }

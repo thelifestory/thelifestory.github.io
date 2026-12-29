@@ -24,6 +24,18 @@ export function isBigRemoval(before, after) {
   return lost >= 80 && lost > before.length / 3;
 }
 
+// How much of `before` is gone from `after`, ignoring what they share at the start and end.
+// Catches a whole story replaced by a different one of the same length.
+export function replacesALot(before, after) {
+  const shortest = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shortest && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (end < shortest - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end += 1;
+  const gone = before.length - start - end;
+  return gone > 200 || (gone >= 80 && gone > before.length / 3);
+}
+
 export function countWords(text) {
   const words = text.trim().split(/\s+/).filter(Boolean);
   // Scripts written without spaces: fall back to characters.
@@ -90,7 +102,10 @@ export async function saveBook(changes) {
   return transact(['meta'], 'readwrite', async (tx) => {
     const store = tx.objectStore('meta');
     const book = await done(store.get('book'));
-    const next = { ...book, ...changes, updatedAt: now(), changeCount: (book.changeCount || 0) + 1 };
+    // Each detail remembers when it changed, so a new title here and a new colour on another device both survive.
+    const times = { ...(book.times || {}) };
+    for (const key of Object.keys(changes)) if (JSON.stringify(changes[key]) !== JSON.stringify(book[key])) times[key] = now();
+    const next = { ...book, ...changes, times, updatedAt: now(), changeCount: (book.changeCount || 0) + 1 };
     store.put(next, 'book');
     return next;
   });
@@ -197,7 +212,7 @@ async function keepVersion(tx, { storyId, title, text, reason, sitting = null, f
   const newest = await newestVersion(tx, storyId);
   if (newest && newest.text === text && newest.title === title) return newest.n;
   const version = { storyId, title, text, reason, sitting, from, deviceId: device, savedAt: now() };
-  if (reason === 'timed' && newest && newest.reason === 'timed' && newest.sitting === sitting && sitting) {
+  if (reason === 'timed' && newest && newest.reason === 'timed' && newest.sitting === sitting && sitting && !replacesALot(newest.text, text)) {
     version.n = newest.n;
   }
   return done(store.put(version));
@@ -225,8 +240,10 @@ export async function writeStory(id, { title, text }, seenCount, { keep = null, 
     let keptVersion = null;
     if (keep && (keep.text !== text)) {
       keptVersion = await keepVersion(tx, { storyId: id, title: keep.title, text: keep.text, reason: 'before-removal', sitting, deviceId: device });
-    } else if (isBigRemoval(story.text, text)) {
-      keptVersion = await keepVersion(tx, { storyId: id, title: story.title, text: story.text, reason: 'before-removal', sitting, deviceId: device });
+    }
+    if (replacesALot(story.text, text)) {
+      const n = await keepVersion(tx, { storyId: id, title: story.title, text: story.text, reason: 'before-removal', sitting, deviceId: device });
+      keptVersion = keptVersion || n;
     }
     const next = {
       ...story, title, text,

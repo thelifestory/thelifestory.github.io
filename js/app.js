@@ -5,7 +5,7 @@ import { h, button, readSettings, applySettings } from './ui.js';
 import { getMeta, setMeta } from './store.js';
 import { getBook, recoverDraft } from './book.js';
 import { writeScreen } from './write.js';
-import { startCloud, nudge } from './cloud.js';
+import { startCloud, nudge, renewed } from './cloud.js';
 import { comeBack } from './google.js';
 import { connectScreen, helperScreen, daysScreen } from './drivescreens.js';
 import { installScreen, isInstalled, browserAllowed } from './install.js';
@@ -103,7 +103,8 @@ function takeLock(steal) {
   }).catch(() => setReadOnly(true)); // another window took over
 }
 
-// The gift link: #gift=<base64url of {"name","note","email"}>. Never sent to a server.
+// The gift link: #gift=<base64url of {"name","note","email"}>. The part after # is not sent to the website.
+// The cookie below is, with each request for the app's own files, so it is removed once the book has the gift.
 const pad = (code) => { const b = code.replace(/-/g, '+').replace(/_/g, '/'); return b + '='.repeat((4 - (b.length % 4)) % 4); };
 
 function readGift() {
@@ -121,7 +122,7 @@ function readGift() {
       localStorage.setItem('fb-gift', JSON.stringify(gift));
       // An iPhone copies cookies into the Home Screen app when it is added (iOS 17.2 and later),
       // so the gift also travels as a cookie. The address keeps its #gift part for the same reason.
-      document.cookie = `fbgift=${match[1]}; max-age=${60 * 60 * 24 * 60}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+      document.cookie = `fbgift=${match[1]}; max-age=${60 * 60 * 24 * 14}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
     } else {
       gift = JSON.parse(localStorage.getItem('fb-gift') || 'null');
       const cookie = /(?:^|; )fbgift=([^;]+)/.exec(document.cookie);
@@ -133,6 +134,7 @@ function readGift() {
       }
     }
   } catch { gift = null; }
+  if (isInstalled()) document.cookie = 'fbgift=; max-age=0; path=/';
   return gift;
 }
 
@@ -150,9 +152,8 @@ async function start() {
   const book = await getBook();
   setHelper(book?.helperName || app.gift?.name || '');
   await startCloud(app);
-  if (back) {
-    const fresh = localStorage.getItem('fb-connect-fresh') === '1';
-    await app.go('connect', { fresh, back }, { replace: true });
+  if (back && back.purpose !== 'renew') {
+    await app.go(back.purpose, { fresh: back.fresh, back: back.ok ? 'yes' : 'refused' }, { replace: true });
   } else if (!book) {
     const first = isInstalled() || browserAllowed() ? 'welcome' : 'install';
     await app.go(first, {}, { replace: true });
@@ -160,6 +161,7 @@ async function start() {
     const place = await getMeta('place');
     const name = place?.name && screens[place.name] ? place.name : 'contents';
     await app.go(name, place?.params || {}, { replace: true, scroll: place?.scroll || 0 });
+    if (back?.ok) renewed();
   }
   document.documentElement.dataset.started = 'yes';
 }

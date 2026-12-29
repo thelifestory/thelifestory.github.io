@@ -339,3 +339,13 @@ test('a long story shows page numbers, and the top line says where you are', asy
   await expect(page.getByLabel('Where you are in the book')).toContainText('Story 1 of 1');
   await expect(page.getByLabel('Where you are in the book')).toContainText(/Page \d+ of \d+/);
 });
+
+test('a story replaced by a different one of the same length: the old words are kept', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(LONG);
+  await waitSaved(page);
+  const other = 'We crossed the border at night with two bags and a radio. '.repeat(20).slice(0, LONG.length);
+  await storyBox(page).fill(other);
+  await expect(page.getByText('A lot of this story was just removed.')).toBeVisible();
+  expect((await stored(page)).versions.some((v) => v.text === LONG)).toBe(true);
+});

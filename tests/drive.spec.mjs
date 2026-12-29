@@ -276,7 +276,7 @@ test('the safety copy is shared only after a yes, with the address shown, and ca
   await page.getByRole('button', { name: 'Keeping it safe' }).click();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Stop sharing' }).click();
-  await expect(page.getByText('Sam does not have a copy of your book.')).toBeVisible();
+  await expect(page.getByText('Your book is not being shared with Sam now.')).toBeVisible();
   expect(drive.permissions).toEqual([]);
 });
 
@@ -289,6 +289,206 @@ test('saying no shares nothing', async ({ browser }) => {
   await storyBox(page).fill('Only mine.');
   await inDrive(page);
   expect(drive.permissions).toEqual([]);
+});
+
+// ---------- found by review, 2026-12-28 ----------
+
+test('coming back from Google\'s page with another account uploads nothing there', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  await storyBox(page).fill('Private words.');
+  await inDrive(page);
+  const other = new FakeDrive('someone.else@example.com');
+  Object.assign(drive, { files: other.files, account: other.account, slow: (r) => r.url().includes('/about') });
+  await page.evaluate(() => {
+    localStorage.removeItem('fb-google');
+    localStorage.setItem('fb-google-state', JSON.stringify({ state: 'abc', why: { purpose: 'renew' } }));
+  });
+  await page.goto('/?x=1#state=abc&access_token=token&expires_in=3600&scope=https://www.googleapis.com/auth/drive.file');
+  await expect(storyBox(page)).toHaveValue('Private words.'); // back at the story, not some other screen
+  await storyBox(page).fill('Private words, and more.');
+  await expect(savedLine(page)).toContainText('different account', { timeout: 10000 });
+  expect(other.files.size).toBe(0);
+});
+
+test('a document upload cut off halfway is never mistaken for an edit in Google Docs', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  await storyBox(page).fill('First words.');
+  await inDrive(page);
+  await expect.poll(() => drive.byKind('doc')[0]?.appProperties.checked).toBe('yes');
+  drive.fail = (method, path) => (path.endsWith('/export') ? { offline: true } : null);
+  await storyBox(page).fill('First words. Second words.');
+  await expect.poll(() => drive.byKind('doc')[0].content, { timeout: 15000 }).toBe('First words. Second words.');
+  await storyBox(page).fill('First words. Second words. Third words, the newest.');
+  await page.getByRole('button', { name: 'Contents' }).click();
+  drive.fail = null;
+  await sync(page);
+  await sync(page);
+  expect((await stored(page)).stories[0].text).toBe('First words. Second words. Third words, the newest.');
+  expect(drive.byKind('doc')[0].content).toBe('First words. Second words. Third words, the newest.');
+});
+
+test('an upload whose answer is lost never makes a second file', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  let lost = 0;
+  drive.failAfter = (method, path, file) => (method === 'POST' && file.appProperties.fb === 'story' && !lost++ ? { offline: true } : null);
+  await storyBox(page).fill('Version one.');
+  await expect.poll(() => lost, { timeout: 15000 }).toBeGreaterThan(0);
+  await storyBox(page).fill('Version one. Version two, newer.');
+  await page.waitForTimeout(400);
+  await page.evaluate(async () => (await import('/js/cloud.js')).save()); // without looking first
+  await inDrive(page);
+  expect(drive.storyFiles().map((s) => s.text)).toEqual(['Version one. Version two, newer.']);
+});
+
+test('two files for one story: every device settles on the same words, and none are lost', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const phone = await device(browser, drive);
+  await newBook(phone.page);
+  await storyBox(phone.page).fill('The first telling.');
+  await inDrive(phone.page);
+  await phone.page.getByRole('button', { name: 'Contents' }).click();
+  await sync(phone.page);
+  const [file] = drive.byKind('story');
+  const stray = { ...JSON.parse(file.content), text: 'A stray telling.', writer: 'other', updatedAt: '2020-01-01T00:00:00Z' };
+  drive.write({ id: '00000000-stray' }, { parents: file.parents, appProperties: file.appProperties, mimeType: 'application/json' }, JSON.stringify(stray));
+  const laptop = await device(browser, drive);
+  await bringBack(laptop.page);
+  for (const d of [laptop, phone, laptop, phone]) await sync(d.page);
+  const texts = [];
+  for (const { page } of [phone, laptop]) {
+    const { stories, versions } = await stored(page);
+    texts.push(stories[0].text);
+    const all = [stories[0].text, ...versions.map((v) => v.text)];
+    expect(all).toContain('The first telling.');
+    expect(all).toContain('A stray telling.');
+  }
+  expect(texts[0]).toBe(texts[1]);
+});
+
+test('files put in the trash are made again, not called saved', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  await storyBox(page).fill('Do not lose me.');
+  await inDrive(page);
+  await sync(page);
+  drive.byKind('app-folder')[0].trashed = true;
+  await sync(page);
+  expect(drive.storyFiles().map((s) => s.text)).toEqual(['Do not lose me.']);
+  expect(drive.byKind('details').length).toBe(1);
+});
+
+test('when the folder is made again, sharing is said to have ended, and is not restarted unasked', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page, { gift: true });
+  await page.getByRole('button', { name: 'Yes, share it with Sam' }).click();
+  await page.getByRole('button', { name: 'Start writing' }).click();
+  await storyBox(page).fill('Shared words.');
+  await inDrive(page);
+  drive.byKind('root')[0].trashed = true;
+  await sync(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Keeping it safe' }).click();
+  await expect(page.getByText('Your book is not being shared with Sam now.')).toBeVisible();
+  expect(drive.permissions.length).toBe(1); // only the old folder
+});
+
+test('a first set-up cut off halfway still ends with everything in place', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  let made = 0;
+  drive.fail = (method, path) => (method === 'POST' && path === 'files' && ++made > 4 ? { offline: true } : null);
+  await newBook(page);
+  await storyBox(page).fill('Hello.');
+  drive.fail = null;
+  await sync(page);
+  await inDrive(page);
+  for (const kind of ['root', 'marker', 'readme', 'history-folder', 'docs-folder', 'app-folder']) expect(drive.byKind(kind).length, kind).toBe(1);
+  expect(JSON.parse(drive.byKind('marker')[0].content).history).toBe(drive.byKind('history-folder')[0].id);
+});
+
+test('a new title on one device and a new colour on the other both survive', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const phone = await device(browser, drive);
+  await newBook(phone.page);
+  await storyBox(phone.page).fill('A story.');
+  await inDrive(phone.page);
+  await phone.page.getByRole('button', { name: 'Contents' }).click();
+  await sync(phone.page);
+  const laptop = await device(browser, drive);
+  await bringBack(laptop.page);
+  drive.fail = () => ({ offline: true });
+  const change = (page, what) => page.evaluate(async (w) => { await (await import('/js/book.js')).saveBook(w); }, what);
+  await change(phone.page, { title: 'Rain on the Road' });
+  await change(laptop.page, { cover: 'wine' });
+  drive.fail = null;
+  for (const d of [phone, laptop, phone]) await sync(d.page);
+  for (const { page } of [phone, laptop]) {
+    expect(await page.evaluate(async () => (await import('/js/store.js')).getMeta('book'))).toMatchObject({ title: 'Rain on the Road', cover: 'wine', author: 'Asha Rao' });
+  }
+});
+
+test('a title not yet in Drive is not called saved', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page, google } = await device(browser, drive);
+  await newBook(page);
+  await storyBox(page).fill('A story.');
+  await inDrive(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await sync(page);
+  google.grant = 'no';
+  await page.evaluate(async () => { localStorage.removeItem('fb-google'); await (await import('/js/book.js')).saveBook({ title: 'New title' }); });
+  await page.getByRole('button', { name: 'Keeping it safe' }).click();
+  await expect(page.getByText('Some changes are waiting to reach Google Drive.')).toBeVisible();
+  await expect(page.getByText('Everything is saved there.')).toHaveCount(0);
+});
+
+test('choosing a file works on the first tap even when permission has run out', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page, google } = await device(browser, drive);
+  await newBook(page);
+  await storyBox(page).fill('A story.');
+  await inDrive(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Share or print' }).click();
+  await page.evaluate(() => localStorage.removeItem('fb-google'));
+  const asked = google.asked;
+  const chooser = page.waitForEvent('filechooser', { timeout: 5000 });
+  await page.getByRole('button', { name: 'Choose the file' }).click();
+  await chooser;
+  expect(google.asked).toBe(asked);
+});
+
+test('a page with no words yet makes no claim about Drive', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  await expect(savedLine(page)).toHaveText(/Saved on this computer$/);
+});
+
+test('a very long book still reaches Drive', async ({ browser }) => {
+  const drive = new FakeDrive();
+  const { page } = await device(browser, drive);
+  await newBook(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  const long = 'She walked to the river every morning before the heat. '.repeat(7000); // 8 stories, about 3 MB in all
+  await page.evaluate(async (text) => {
+    const { newStory, writeStory } = await import('/js/book.js');
+    for (let i = 0; i < 8; i += 1) {
+      const story = await newStory({ chapterId: 'early' });
+      await writeStory(story.id, { title: `Part ${i}`, text }, story.changeCount);
+    }
+  }, long);
+  await sync(page);
+  expect(drive.storyFiles().map((s) => s.text.length)).toEqual(Array(8).fill(long.length));
+  expect(drive.byKind('history')[0].content.length).toBeGreaterThan(5 * 1024 * 1024); // more than one request may carry
 });
 
 test('the app has no way to delete or trash a file in Drive', async () => {

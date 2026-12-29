@@ -3,7 +3,7 @@
 // Saving rules: docs/PLAN.md sections 6.2 and 6.3.
 
 import { say, detectDevice } from './words.js';
-import { h, button, whereLine, openSheet } from './ui.js';
+import { h, button, whereLine, openSheet, ownTap } from './ui.js';
 import {
   getStory, getBook, writeStory, addVersion, leaveStory, restoreVersion, listStories, listChapters,
   writeDraft, clearDraft, isBigRemoval, newId, deviceId,
@@ -58,7 +58,9 @@ export async function writeScreen({ id }, app) {
   let shownStatus = '';
   function setStatus(kind) {
     // Redrawing the same line would make a tap on its button miss.
-    const line = kind === 'saved' ? describe(confirmed(id, seen)) : null;
+    // A page with no words yet has nothing to send, so it makes no claim about Drive.
+    const blank = !story.everWritten && !saved.text.trim() && !saved.title.trim();
+    const line = kind === 'saved' ? (blank ? { text: say('savedDevice') } : describe(confirmed(id, seen))) : null;
     const now = JSON.stringify([kind, app.readOnly, line?.text, line?.label]);
     if (now === shownStatus) return;
     shownStatus = now;
@@ -72,11 +74,11 @@ export async function writeScreen({ id }, app) {
       status.append(h('span', { class: 'tick', 'aria-hidden': 'true' }, '✓ '), line.text);
       if (line.action) {
         const act = button(line.label, line.action, 'small');
-        act.dataset.google = '1';
+        act.dataset.ownTap = '1';
         status.append(' ', act);
       }
     } else {
-      status.append(say('saveFailed'), ' ', button(say('saveCopyNow'), () => saveCopy({ override: { id, title: title.value, text: page.value } }), 'small'));
+      status.append(say('saveFailed'), ' ', ownTap(button(say('saveCopyNow'), () => saveCopy({ override: { id, title: title.value, text: page.value } }), 'small')));
     }
   }
 

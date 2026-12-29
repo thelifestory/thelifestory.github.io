@@ -9,7 +9,9 @@ export class FakeDrive {
     Object.assign(this, { account, files: new Map(), clock: Date.parse('2027-01-01T00:00:00Z'), fail: null, log: [], permissions: [] });
   }
   tick() { this.clock += 1000; return new Date(this.clock).toISOString(); }
-  byKind(kind) { return [...this.files.values()].filter((f) => f.appProperties?.fb === kind && !f.trashed); }
+  // Like Google, everything inside a trashed folder counts as trashed.
+  gone(file) { return Boolean(file.trashed || (file.parents || []).some((id) => this.files.has(id) && this.gone(this.files.get(id)))); }
+  byKind(kind) { return [...this.files.values()].filter((f) => f.appProperties?.fb === kind && !this.gone(f)); }
   storyFiles() { return this.byKind('story').map((f) => JSON.parse(f.content)); }
   editDoc(find, text) {
     const doc = this.byKind('doc').find((f) => f.content.includes(find));
@@ -37,16 +39,29 @@ export class FakeDrive {
       const q = url.searchParams.get('q');
       const wants = [...q.matchAll(/key='(\w+)' and value='([^']+)'/g)];
       const mime = /mimeType = '([^']+)'/.exec(q)?.[1];
-      return ok({ files: [...this.files.values()].filter((f) => !f.trashed && wants.every(([, k, v]) => f.appProperties?.[k] === v) && (!mime || f.mimeType === mime)).map(({ content, ...f }) => f) });
+      return ok({ files: [...this.files.values()].filter((f) => !this.gone(f) && wants.every(([, k, v]) => f.appProperties?.[k] === v) && (!mime || f.mimeType === mime)).map(({ content, ...f }) => f) });
+    }
+    if (path === 'files/generateIds') return ok({ ids: Array.from({ length: 20 }, () => randomUUID()) });
+    if (url.searchParams.get('uploadType') === 'resumable') {
+      const id = path.split('/')[1] || null;
+      const session = randomUUID();
+      this.sessions = { ...this.sessions, [session]: { id, details: JSON.parse(body) } };
+      return { status: 200, body: '', location: `https://www.googleapis.com/upload/drive/v3/files?session=${session}` };
+    }
+    if (url.searchParams.get('session')) {
+      const { id, details } = this.sessions[url.searchParams.get('session')];
+      return ok(this.write(id ? this.files.get(id) : { id: details.id || randomUUID() }, details, body));
     }
     if (url.pathname.startsWith('/upload/')) {
+      if (Buffer.byteLength(body) > 5 * 1024 * 1024) return { status: 413, body: '{}' };
       const edge = /boundary=(.+)$/.exec(headers['content-type'])[1];
       const [, first, second] = body.split(`--${edge}`);
       const part = (text) => text.slice(text.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, '');
       const details = JSON.parse(part(first));
       const id = path.split('/')[1];
       if (id && !this.files.has(id)) return missing;
-      const file = this.write(id ? this.files.get(id) : { id: randomUUID() }, details, part(second));
+      if (!id && details.id && this.files.has(details.id)) return { status: 409, body: '{}' };
+      const file = this.write(id ? this.files.get(id) : { id: details.id || randomUUID() }, details, part(second));
       const late = this.failAfter?.(method, path, file);
       return late || ok(file);
     }
@@ -66,7 +81,7 @@ export class FakeDrive {
     if (method === 'PATCH') return ok(this.write(file, JSON.parse(body)));
     if (url.searchParams.get('alt') === 'media') return ok(file.content);
     const { content, ...rest } = file;
-    return ok(rest);
+    return ok({ ...rest, trashed: this.gone(file) });
   }
 
   // Make a browser context use this Drive and a pretend Google sign-in.
@@ -87,11 +102,12 @@ export class FakeDrive {
     }));
     await context.route('https://www.googleapis.com/**', async (route) => {
       const request = route.request();
-      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type', 'access-control-allow-methods': '*' };
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'Location' };
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       const result = this.answer(request.method(), new URL(request.url()), request.postDataBuffer()?.toString('utf8') || '', request.headers());
       if (result === 'offline' || result.offline) return route.abort('internetdisconnected');
-      return route.fulfill({ status: result.status, headers: cors, contentType: 'application/json; charset=utf-8', body: result.body });
+      if (this.slow?.(request)) await new Promise((r) => setTimeout(r, 1500));
+      return route.fulfill({ status: result.status, headers: { ...cors, ...(result.location ? { Location: result.location } : {}) }, contentType: 'application/json; charset=utf-8', body: result.body });
     });
     return device;
   }

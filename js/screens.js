@@ -2,7 +2,7 @@
 // The words come from words.js; the rules come from book.js.
 
 import { WORDS, say, detectDevice, detectSystem, hasHelper } from './words.js';
-import { h, button, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE, whereLine } from './ui.js';
+import { h, button, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE, whereLine, ownTap } from './ui.js';
 import { CHAPTERS, FIRST_QUESTION, findQuestion } from './questions.js';
 import {
   APP_VERSION, getBook, createBook, saveBook, listChapters, addChapter, renameChapter, moveChapter, removeChapter,
@@ -250,6 +250,22 @@ export async function drawScreen({ fresh = false }, app) {
             render();
             saving = saving.then(() => saveBook({ drawing: { width: DRAW_W, height: DRAW_H, strokes: [] }, earlierDrawings: earlier }));
           })),
+        book.earlierDrawings?.length ? h('div', { class: 'stack' }, button(say('earlierDrawings'), () => openSheet(say('earlierDrawings'), (close) => [
+          h('div', { class: 'drawings' }, book.earlierDrawings.map((earlier) => h('div', {},
+            h('div', { class: 'cover', 'data-cover': book.cover }, drawingElement(earlier.drawing)),
+            button(say('bringDrawingBack'), async () => {
+              close();
+              await saving;
+              const current = await getBook();
+              const kept = current.drawing?.strokes?.length ? [...current.earlierDrawings, { clearedAt: new Date().toISOString(), drawing: current.drawing }] : current.earlierDrawings;
+              strokes.length = 0;
+              strokes.push(...earlier.drawing.strokes.map((s) => ({ width: s.width, points: s.points.map((p) => [...p]) })));
+              render();
+              await saveBook({ earlierDrawings: kept });
+              store();
+            }, 'small')))),
+          h('div', { class: 'row' }, button(say('close'), close, 'main')),
+        ]))) : null,
         h('div', { class: 'stack' }, button(say('done'), async () => { await saving; app.go('cover', { fresh }); }, 'main big')))),
     async leave() {
       await saving;
@@ -487,15 +503,15 @@ export async function shareScreen(_params, app) {
         h('section', {},
           h('h2', {}, say('saveCopyTitle')),
           h('p', {}, say('saveCopyExplain')),
-          h('div', { class: 'stack' }, button(say('saveCopy'), doSaveCopy, 'main'))),
+          h('div', { class: 'stack' }, ownTap(button(say('saveCopy'), doSaveCopy, 'main')))),
         h('section', {},
           h('h2', {}, say('bringBackTitle')),
-          h('div', { class: 'stack' }, button(say('chooseFile'), async () => {
+          h('div', { class: 'stack' }, ownTap(button(say('chooseFile'), async () => {
             const result = await bringBackFromFile();
             if (!result) return;
             await tell(say('bringBackTitle'), say('broughtBack', { added: result.added }) + (result.keptAsVersions ? say('broughtBackVersions') : ''));
             app.go('contents');
-          }))))),
+          })))))),
   };
 }
 
@@ -519,7 +535,7 @@ export async function safeScreen(_params, app) {
         await helperSection(app),
         h('section', {}, h('h2', {}, say('more')),
           h('div', { class: 'stack' },
-            button(say('saveCopyTitle'), doSaveCopy, 'main'),
+            ownTap(button(say('saveCopyTitle'), doSaveCopy, 'main')),
             cloud.connected ? button(say('earlierDays'), () => app.go('days')) : null,
             button(say('removedStories'), () => app.go('removed')),
             button(say('newDevice'), () => openSheet(say('newDevice'), (close) => [
@@ -589,23 +605,23 @@ export async function versionsScreen({ id }, app) {
 
 // ---------- getting a book back ----------
 
-export async function getBackScreen(_params, app) {
+export async function getBackScreen({ back = null }, app) {
   const book = await getBook();
   return {
     screen: h('main', { class: 'screen centre' },
       h('article', { class: 'paper card' },
         h('h1', {}, say('getBackTitle')),
-        isSetUp() ? [h('h2', {}, say('fromDriveTitle')), h('p', {}, say('fromDriveExplain')), bringBackFromDrive(app)] : null,
+        isSetUp() ? [h('h2', {}, say('fromDriveTitle')), h('p', {}, say('fromDriveExplain')), bringBackFromDrive(app, back)] : null,
         h('h2', {}, say('fromFileTitle')),
         h('p', {}, say('fromFileExplain')),
         h('div', { class: 'stack' },
-          button(say('chooseFile'), async () => {
+          ownTap(button(say('chooseFile'), async () => {
             const result = await bringBackFromFile();
             if (!result) return;
             const count = (await listStories()).length;
             await tell(say('getBackTitle'), say('bookIsBack', { n: count }));
             app.go('contents');
-          }, 'main big')),
+          }, 'main big'))),
         isSetUp() ? null : h('p', { class: 'soft' }, say('fromDriveSoon')),
         h('div', { class: 'stack' }, button(say('goBack'), () => app.go(book ? 'contents' : 'welcome'))))),
   };
@@ -636,7 +652,7 @@ export async function helpScreen(_params, app) {
           button(say('helpWrong'), () => openSheet(say('helpWrong'), (close) => [
             h('p', {}, say('wrongIntro')),
             h('ol', {}, h('li', {}, say('wrong1')), h('li', {}, say('wrong2')), h('li', {}, say(hasHelper() ? 'wrong3Helper' : 'wrong3Plain'))),
-            h('div', { class: 'row' }, button(say('saveCopy'), doSaveCopy, 'main'), button(say('close'), close)),
+            h('div', { class: 'row' }, ownTap(button(say('saveCopy'), doSaveCopy, 'main')), button(say('close'), close)),
           ]))),
         h('p', { class: 'soft' }, say('version', { version: APP_VERSION })))),
   };

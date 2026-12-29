@@ -30,6 +30,9 @@ export function whereLine(...parts) {
   return line;
 }
 
+// A button whose tap is used up by a file chooser, a share sheet or Google's window.
+export function ownTap(element) { element.dataset.ownTap = '1'; return element; }
+
 export function button(label, onClick, className = '') {
   return h('button', { type: 'button', class: `btn ${className}`.trim(), onclick: onClick }, label);
 }

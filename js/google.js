@@ -19,6 +19,16 @@ export function token() {
   const have = stored();
   return have && have.until > Date.now() ? have.token : null;
 }
+// A new permission may belong to any account. It only counts for a book once the
+// account has been checked and marked here.
+export function markAccount(account) {
+  const have = stored();
+  if (have) localStorage.setItem(KEY, JSON.stringify({ ...have, account }));
+}
+export function tokenFor(account) {
+  const have = stored();
+  return account && have?.account === account ? token() : null;
+}
 export function forgetToken() { localStorage.removeItem(KEY); }
 
 // Load Google's small sign-in script ahead of the tap, so the window opens at once.
@@ -64,9 +74,10 @@ export async function askWithWindow({ account = '', choose = false } = {}) {
 
 // The other way, for devices where Google's window does not work: go to Google's
 // page and come back to the book.
-export function askWithPage({ account = '' } = {}) {
+// `why` is remembered so that the book can carry on where it was: { purpose, fresh }
+export function askWithPage({ account = '', why = {} } = {}) {
   const state = crypto.randomUUID();
-  localStorage.setItem('fb-google-state', state);
+  localStorage.setItem('fb-google-state', JSON.stringify({ state, why }));
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID, redirect_uri: new URL('./', location.href).href.split('#')[0].split('?')[0],
     response_type: 'token', scope: DRIVE_SCOPE, state, ...(account ? { login_hint: account } : {}),
@@ -74,15 +85,17 @@ export function askWithPage({ account = '' } = {}) {
   location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
 }
 
-// On start-up: are we coming back from Google's page? 'yes', 'refused' or null.
+// On start-up: are we coming back from Google's page? { ok, purpose, fresh } or null.
 export function comeBack() {
   const params = new URLSearchParams(location.hash.slice(1));
   if (!params.has('state') || !(params.has('access_token') || params.has('error'))) return null;
-  const expected = localStorage.getItem('fb-google-state');
+  let expected = null;
+  try { expected = JSON.parse(localStorage.getItem('fb-google-state') || 'null'); } catch { /* not ours */ }
   localStorage.removeItem('fb-google-state');
   history.replaceState(null, '', location.pathname);
-  if (!expected || params.get('state') !== expected || !params.get('access_token')) return 'refused';
-  if (!String(params.get('scope') || '').includes(DRIVE_SCOPE)) return 'refused';
+  const why = { purpose: 'connect', ...(expected?.why || {}) };
+  if (!expected || params.get('state') !== expected.state || !params.get('access_token')) return { ...why, ok: false };
+  if (!String(params.get('scope') || '').includes(DRIVE_SCOPE)) return { ...why, ok: false };
   keep(params.get('access_token'), params.get('expires_in'));
-  return 'yes';
+  return { ...why, ok: true };
 }

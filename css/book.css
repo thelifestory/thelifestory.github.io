@@ -244,3 +244,6 @@ ol { padding-left: 1.4em; } ol li { margin: .5em 0; }
 .page-mark { border-top: 1px solid var(--soft); opacity: 1; }
 .page-mark span { font-size: .74rem; top: -.66em; font-style: italic; font-variant-caps: normal; letter-spacing: 0; font-weight: 500; }
 @media (min-width: 600px) { .page-mark span { font-size: .78rem; } }
+
+.drawings { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; text-align: center; }
+.drawings .cover { margin-bottom: .5rem; }

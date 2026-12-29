@@ -23,15 +23,16 @@ For the app (please leave): the files your book uses to work on all your devices
 export class DriveStore {
   constructor(getToken) { this.getToken = getToken; }
 
-  async call(method, url, { body, type, as = 'json' } = {}) {
+  async call(method, url, { body, type, as = 'json', headers = {} } = {}) {
     const token = this.getToken();
     if (!token) throw new DriveError('permission');
     let response;
     try {
-      response = await fetch(url, { method, body, headers: { Authorization: `Bearer ${token}`, ...(type ? { 'Content-Type': type } : {}) } });
+      response = await fetch(url, { method, body, headers: { Authorization: `Bearer ${token}`, ...(type ? { 'Content-Type': type } : {}), ...headers } });
     } catch { throw new DriveError('offline'); }
     if (response.ok) {
       if (response.status === 204) return null;
+      if (as === 'location') return response.headers.get('Location');
       try { return await response[as](); } catch { throw new DriveError('offline'); }
     }
     const detail = await response.text().catch(() => '');
@@ -59,14 +60,22 @@ export class DriveStore {
     return found;
   }
 
-  // Send details and content together.
-  send(method, id, details, content, type, fields) {
+  // Send details and content together. Google takes at most 5 MB that way
+  // (https://developers.google.com/workspace/drive/api/guides/manage-uploads), so a
+  // very long book goes in two steps.
+  async send(method, id, details, content, type, fields) {
+    const place = `${UPLOAD}${id ? `/${id}` : ''}`;
+    if (content.length > 1000000) {
+      const session = await this.call(method, `${place}?uploadType=resumable&fields=${encodeURIComponent(fields)}`, { body: JSON.stringify(details), type: 'application/json; charset=UTF-8', as: 'location', headers: { 'X-Upload-Content-Type': type } });
+      if (!session) throw new DriveError('trouble', 'no upload address');
+      return this.call('PUT', session, { body: content, type: `${type}; charset=UTF-8` });
+    }
     const edge = `fb${crypto.randomUUID()}`;
     const body = [
       `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(details)}\r\n`,
       `--${edge}\r\nContent-Type: ${type}; charset=UTF-8\r\n\r\n`, content, `\r\n--${edge}--`,
     ].join('');
-    const url = `${UPLOAD}${id ? `/${id}` : ''}?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
+    const url = `${place}?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
     return this.call(method, url, { body, type: `multipart/related; boundary=${edge}` });
   }
 
@@ -97,15 +106,29 @@ export class DriveStore {
     return books;
   }
 
+  // Are all of this book's folders still there (and not in the trash)?
+  async inPlace(state) {
+    if (!state.rootId) return false;
+    const there = new Set((await this.list(`${this.ofBook(state.bookId)} and mimeType = '${FOLDER}'`, 'id')).map((f) => f.id));
+    return [state.rootId, state.historyId, state.docsId, state.appId].every((id) => there.has(id));
+  }
+  ofBook(id) { return `appProperties has { key='book' and value='${id}' }`; }
+
+  // An id fixed before a file is made, so that trying again cannot make a second one.
+  async newId() {
+    if (!this.ids?.length) this.ids = (await this.json('GET', 'files/generateIds?count=20&space=drive', null, 'ids')).ids;
+    return this.ids.pop();
+  }
+
+  // Makes whatever is missing. Safe to repeat after a failure at any point.
   async makeFolders(book) {
     const label = (kind) => ({ fb: kind, book: book.id });
-    const existing = await this.list(`appProperties has { key='book' and value='${book.id}' } and mimeType = '${FOLDER}'`, 'id,appProperties');
+    const existing = await this.list(`${this.ofBook(book.id)} and mimeType = '${FOLDER}'`, 'id,appProperties');
     const folder = async (kind, name, parent, properties) => {
       const found = existing.find((f) => f.appProperties.fb === kind);
       if (found) return found.id;
       return (await this.json('POST', 'files', { name, mimeType: FOLDER, appProperties: label(kind), ...(properties ? { properties } : {}), ...(parent ? { parents: [parent] } : {}) }, 'id')).id;
     };
-    const isNew = !existing.some((f) => f.appProperties.fb === 'root');
     const rootId = await folder('root', 'Family Book', null, { familyBook: 'root' });
     const historyId = await folder('history-folder', 'History', rootId, { familyBook: 'history' });
     const places = {
@@ -113,11 +136,10 @@ export class DriveStore {
       docsId: await folder('docs-folder', 'My stories', rootId),
       appId: await folder('app-folder', 'For the app (please leave)', rootId),
     };
-    if (isNew) {
-      await this.send('POST', null, { name: 'Read me first', mimeType: DOC, parents: [rootId], appProperties: label('readme') }, README, 'text/plain', 'id');
-      // David's nightly script recognises a book by this file, even if folders are renamed.
-      await this.send('POST', null, { name: 'Family Book folder (please leave).json', parents: [rootId], appProperties: label('marker') }, JSON.stringify({ familyBook: 1, book: book.id, history: historyId }), 'application/json', 'id');
-    }
+    const [[readme], [marker]] = [await this.list(this.labelled(places, 'readme'), 'id'), await this.list(this.labelled(places, 'marker'), 'id')];
+    if (!readme) await this.send('POST', null, { name: 'Read me first', mimeType: DOC, parents: [rootId], appProperties: label('readme') }, README, 'text/plain', 'id');
+    // The nightly safety copy recognises a book by this file, even if folders are renamed.
+    await this.send(marker ? 'PATCH' : 'POST', marker?.id, marker ? {} : { name: 'Family Book folder (please leave).json', parents: [rootId], appProperties: label('marker') }, JSON.stringify({ familyBook: 1, book: book.id, history: historyId }), 'application/json', 'id');
     return places;
   }
 
@@ -132,8 +154,8 @@ export class DriveStore {
   }
   read(id) { return this.call('GET', `${API}/files/${id}?alt=media`, { as: 'text' }); }
   async headOf(id) { return (await this.meta(id, 'headRevisionId'))?.headRevisionId || null; }
-  async createStory(state, storyId, content) {
-    const file = await this.send('POST', null, { name: `story-${storyId}.json`, parents: [state.appId], appProperties: { fb: 'story', book: state.bookId, story: storyId } }, content, 'application/json', 'id,headRevisionId');
+  async createStory(state, storyId, content, id) {
+    const file = await this.send('POST', null, { id, name: `story-${storyId}.json`, parents: [state.appId], appProperties: { fb: 'story', book: state.bookId, story: storyId } }, content, 'application/json', 'id,headRevisionId');
     return { id: file.id, head: file.headRevisionId };
   }
   async updateStory(id, content) {
@@ -143,7 +165,7 @@ export class DriveStore {
 
   // ---- title, cover, chapters ----
   async getDetails(state) {
-    const [file] = await this.list(this.labelled(state, 'details'), 'id,headRevisionId');
+    const [file] = (await this.list(this.labelled(state, 'details'), 'id,headRevisionId')).sort((a, b) => a.id.localeCompare(b.id));
     if (!file) return null;
     let data = null;
     if (file.headRevisionId !== state.detailsHead) data = JSON.parse(await this.read(file.id));
@@ -168,15 +190,20 @@ export class DriveStore {
   // ---- readable documents ----
   async listDocs(state) {
     const files = await this.list(this.labelled(state, 'doc'), 'id,name,modifiedTime,appProperties');
-    return files.map((f) => ({ id: f.id, name: f.name, modified: f.modifiedTime, print: f.appProperties.print || '', storyId: f.appProperties.story }));
+    return files.sort((a, b) => a.id.localeCompare(b.id)).map((f) => ({
+      id: f.id, name: f.name, modified: f.modifiedTime, storyId: f.appProperties.story,
+      print: f.appProperties.print || '', back: f.appProperties.back || '', checked: f.appProperties.checked === 'yes',
+    }));
   }
   readDoc(id) { return this.call('GET', `${API}/files/${id}/export?mimeType=text%2Fplain`, { as: 'text' }); }
   async modifiedOf(id) { return (await this.meta(id, 'modifiedTime'))?.modifiedTime || null; }
-  async createDoc(state, storyId, name, text) {
-    return (await this.send('POST', null, { name, mimeType: DOC, parents: [state.docsId], appProperties: { fb: 'doc', book: state.bookId, story: storyId } }, text, 'text/plain', 'id')).id;
+  // `print` is the fingerprint of the words being sent, written in the same request.
+  async createDoc(state, storyId, name, text, print) {
+    return (await this.send('POST', null, { name, mimeType: DOC, parents: [state.docsId], appProperties: { fb: 'doc', book: state.bookId, story: storyId, print, checked: 'no' } }, text, 'text/plain', 'id')).id;
   }
-  async updateDoc(id, name, text) { return (await this.send('PATCH', id, { name, mimeType: DOC }, text, 'text/plain', 'id')).id; }
-  async markDoc(id, print) { return (await this.json('PATCH', `files/${id}`, { appProperties: { print } }, 'modifiedTime')).modifiedTime; }
+  async updateDoc(id, name, text, print) { return (await this.send('PATCH', id, { name, mimeType: DOC, appProperties: { print, checked: 'no' } }, text, 'text/plain', 'id')).id; }
+  // `back` is the fingerprint of the same words as Google gives them back.
+  async markDoc(id, back) { return (await this.json('PATCH', `files/${id}`, { appProperties: { back, checked: 'yes' } }, 'modifiedTime')).modifiedTime; }
   copyAside(state, id, name) {
     return this.json('POST', `files/${id}/copy`, { name, parents: [state.docsId], appProperties: { fb: 'edited-copy', book: state.bookId } }, 'id');
   }

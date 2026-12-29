@@ -12,16 +12,16 @@ const { cloud, store } = cloudy;
 
 // The button that opens Google's window, with a line under it for progress and trouble.
 // `finish({ account, books, line })` runs once Google has said yes.
-function googleButton(finish, { fresh = false } = {}) {
+function googleButton(finish, { fresh = false, purpose = 'connect' } = {}) {
   prepare().catch(() => {});
   const line = h('p', { class: 'soft', role: 'status' });
   const other = button(say('connectOtherWay'), () => {
-    localStorage.setItem('fb-connect-fresh', fresh ? '1' : '0');
-    cloudy.askGoogle({ otherWay: true });
+    cloudy.askGoogle({ otherWay: { purpose, fresh } });
   }, 'small quiet');
   other.hidden = true;
   const main = button(say('connectButton'), () => run(() => cloudy.askGoogle()), 'main big');
-  main.dataset.google = '1';
+  main.dataset.ownTap = '1';
+  other.dataset.ownTap = '1';
   async function run(getAnswer) {
     main.disabled = true;
     line.textContent = '';
@@ -36,7 +36,8 @@ function googleButton(finish, { fresh = false } = {}) {
       other.hidden = false;
     } finally { clearTimeout(offerOther); main.disabled = false; }
   }
-  return { element: h('div', { class: 'stack' }, main, line, other), run };
+  const failed = () => { line.textContent = say('connectFailed'); };
+  return { element: h('div', { class: 'stack' }, main, line, other), run, failed };
 }
 
 const showProgress = (line) => (n, of) => { line.textContent = say('bringing', { n, of }); };
@@ -69,6 +70,7 @@ export async function connectScreen({ fresh = false, back = null }, app) {
 
   const google = googleButton(finish, { fresh });
   if (back === 'yes') setTimeout(() => google.run(() => cloudy.lookInDrive()), 0);
+  if (back === 'refused') google.failed();
   return {
     screen: h('main', { class: 'screen centre' },
       h('article', { class: 'paper card' },
@@ -82,8 +84,8 @@ export async function connectScreen({ fresh = false, back = null }, app) {
 }
 
 // On the "Get your book back" screen.
-export function bringBackFromDrive(app) {
-  return googleButton(async ({ account, books, line }) => {
+export function bringBackFromDrive(app, back) {
+  const google = googleButton(async ({ account, books, line }) => {
     if (!books.length) { line.textContent = say('noBookFound'); return; }
     const book = await getBook();
     const found = books.find((b) => book && b.data.book.id === book.id) || newest(books);
@@ -93,7 +95,10 @@ export function bringBackFromDrive(app) {
     setHelper((await getBook())?.helperName || '');
     await tell(say('getBackTitle'), ok ? say('bookIsBack', { n: count }) : say('connectPartly'));
     app.go('contents');
-  }).element;
+  }, { purpose: 'getback' });
+  if (back === 'yes') setTimeout(() => google.run(() => cloudy.lookInDrive()), 0);
+  if (back === 'refused') google.failed();
+  return google.element;
 }
 
 // ---------- in Keeping it safe ----------
@@ -104,19 +109,24 @@ export async function driveSection(app) {
     return h('section', {}, h('h2', {}, say('driveTitle')), h('p', {}, say('onlyHereDrive')),
       h('div', { class: 'stack' }, button(say('connectTitle'), () => app.go('connect'), 'main')));
   }
+  await cloudy.refresh(); // never open this page with old numbers
   const state = await readState();
   const line = h('p', {});
   const act = h('div', { class: 'stack' });
   const draw = () => {
     const good = cloud.waiting === 0 && !cloud.trouble && cloud.lastSavedAt;
     const now = cloudy.describe(false);
-    line.textContent = good ? say('allInDrive', { when: when(cloud.lastSavedAt) }) : `${cloud.waiting ? `${say('someWaiting', { n: cloud.waiting })} ` : ''}${now.text}`;
+    line.textContent = good ? say('allInDrive', { when: when(cloud.lastSavedAt) }) : `${cloud.waiting ? `${say('someWaiting')} ` : ''}${now.text}`;
     const next = button(now.label || say('tryNow'), now.action || (() => cloudy.save({ pull: true })));
-    next.dataset.google = '1';
+    next.dataset.ownTap = '1';
     act.replaceChildren(...(good ? [] : [next]));
   };
   draw();
-  const stop = cloudy.onChange(() => { if (line.isConnected) draw(); else stop(); });
+  let shown = false;
+  const stop = cloudy.onChange(() => {
+    shown = shown || line.isConnected;
+    if (shown && !line.isConnected) stop(); else draw();
+  });
   return h('section', {}, h('h2', {}, say('driveTitle')),
     h('p', {}, say('connectedAs', { account: cloud.account })), line, act,
     state.rootId ? h('p', {}, h('a', { href: `https://drive.google.com/drive/folders/${state.rootId}`, target: '_blank', rel: 'noopener' }, say('openFolder'))) : null);

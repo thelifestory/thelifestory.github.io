@@ -12,7 +12,9 @@ const QUIET = 3000;      // save this long after the last change
 const AT_MOST = 30000;   // and at least this often during long typing
 const LOOK_EVERY = 60000;
 
-export const store = new DriveStore(google.token);
+// `store` only ever works with permission checked to be for this book's own account.
+export const store = new DriveStore(() => google.tokenFor(cloud.account));
+const unchecked = new DriveStore(google.token); // for asking whose account it is, and what books it has
 const listeners = new Set();
 let app = null;
 let keeper = null;
@@ -21,14 +23,13 @@ let firstWaiting = 0;
 let failures = 0;
 let mayRenewByItself = true;
 let sentCounts = {};
-let checking = false; // a new permission is not used until we know whose account it is
 export const cloud = { connected: false, account: '', trouble: null, waiting: 0, lastSavedAt: null };
 
 export const isSetUp = google.isSetUp;
 export function onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 function tellAll() { for (const listener of listeners) listener(); }
 
-async function refresh(state) {
+export async function refresh(state) {
   state = state || await readState();
   cloud.connected = Boolean(state.account);
   cloud.account = state.account || '';
@@ -50,7 +51,7 @@ export function describe(confirmedNow) {
   if (cloud.trouble === 'account') return { text: say('driveOtherAccount', { account: cloud.account }), ...signIn };
   if (cloud.trouble === 'full') return { text: say('driveFull') };
   if (!navigator.onLine || cloud.trouble === 'offline') return { text: say('driveOffline') };
-  if (!google.token()) {
+  if (!google.tokenFor(cloud.account)) {
     return mayRenewByItself ? { text: say('savedDevice'), action: signIn.action, label: say('tapToSave') } : { text: say('driveSignIn'), ...signIn };
   }
   if (cloud.trouble) return { text: say('driveTrouble') };
@@ -66,7 +67,7 @@ function note(error) {
 export async function save({ pull = false, progress } = {}) {
   clearTimeout(timer);
   firstWaiting = 0;
-  if (!cloud.connected || app.readOnly || checking || !google.token() || cloud.trouble === 'account') { await refresh(); return false; }
+  if (!cloud.connected || app.readOnly || cloud.trouble === 'account' || !google.tokenFor(cloud.account)) { await refresh(); return false; }
   keeper.progress = progress || (() => {});
   try {
     await keeper.sync({ pull });
@@ -88,65 +89,69 @@ export function nudge() {
   if (!firstWaiting) firstWaiting = Date.now();
   clearTimeout(timer);
   timer = setTimeout(() => save(), Date.now() - firstWaiting > AT_MOST ? 0 : QUIET);
+  waitingCount().then((n) => { if (n !== cloud.waiting) { cloud.waiting = n; tellAll(); } }).catch(() => {});
 }
 
 async function checkAccount() {
-  const account = await store.account();
+  const account = await unchecked.account();
   cloud.trouble = cloud.account && account !== cloud.account ? 'account' : null;
-  if (cloud.trouble) google.forgetToken();
+  if (cloud.trouble) google.forgetToken(); else google.markAccount(account);
   return account;
 }
 
 // ---------- asking Google ----------
 
 export async function signInAgain({ quiet = false } = {}) {
-  checking = true;
   try {
     await google.askWithWindow({ account: cloud.account, choose: cloud.trouble === 'account' });
     mayRenewByItself = true;
     await checkAccount();
-    checking = false;
     if (cloud.trouble) { tellAll(); return; }
     await save({ pull: true });
   } catch (error) {
     // Permission we could not check is not kept.
-    if (checking && google.token()) google.forgetToken();
+    if (!google.tokenFor(cloud.account)) google.forgetToken();
     mayRenewByItself = false; // no more windows by surprise; the Sign in button stays
     if (error.message === 'gone') cloud.trouble = 'gone';
-    else if (error.message === 'blocked' && !quiet) google.askWithPage({ account: cloud.account });
+    else if (error.message === 'blocked' && !quiet) google.askWithPage({ account: cloud.account, why: { purpose: 'renew' } });
     else if (error.kind) note(error);
     tellAll();
-  } finally { checking = false; }
+  }
+}
+
+// Coming back from Google's own page to carry on writing.
+export async function renewed() {
+  try { await checkAccount(); } catch (error) { note(error); }
+  tellAll();
+  return save({ pull: true });
 }
 
 // Once the hour is up, the next tap on any ordinary button renews permission.
 function renewOnTap(event) {
-  if (!cloud.connected || !mayRenewByItself || google.token() || !google.ready() || !navigator.onLine || cloud.trouble === 'gone') return;
+  if (!cloud.connected || !mayRenewByItself || google.tokenFor(cloud.account) || !google.ready() || !navigator.onLine || cloud.trouble === 'gone') return;
   const target = event.target.closest?.('button');
-  if (!target || target.dataset.google) return;
+  if (!target || target.dataset.ownTap) return; // this tap is needed for something else, such as choosing a file
   signInAgain({ quiet: true });
 }
 
 // ---------- connecting for the first time, or getting a book back ----------
 
 // Call straight from a tap. Resolves to { books } found in that Google account.
-export async function askGoogle({ otherWay = false } = {}) {
-  if (otherWay) { google.askWithPage(); return new Promise(() => {}); }
-  checking = true;
-  try {
-    await google.askWithWindow({ choose: true });
-    return await lookInDrive();
-  } finally { checking = false; }
+export async function askGoogle({ otherWay = null } = {}) {
+  if (otherWay) { google.askWithPage({ why: otherWay }); return new Promise(() => {}); }
+  await google.askWithWindow({ choose: true });
+  return lookInDrive();
 }
 export async function lookInDrive() {
-  const account = await store.account();
+  const account = await unchecked.account();
   if (cloud.connected && account !== cloud.account) { // never move a book to another account by accident
     google.forgetToken();
     cloud.trouble = 'account';
     tellAll();
     throw new Error('other-account');
   }
-  return { account, books: await store.findBooks() };
+  google.markAccount(account);
+  return { account, books: await unchecked.findBooks() };
 }
 
 // Join this device to a book in Drive, or start a new folder when `found` is null.
@@ -171,7 +176,7 @@ export async function connect({ account, found = null, progress } = {}) {
 export async function sayYesToHelper() {
   const book = await getMeta('book');
   const state = await readState();
-  if (!state.rootId || !google.token()) throw new Error('not-connected');
+  if (!state.rootId || !google.tokenFor(cloud.account)) throw new Error('not-connected');
   const permission = await store.share(state, book.helperEmail);
   await saveBook({ helperShare: { answer: 'yes', at: new Date().toISOString(), email: book.helperEmail, permission } });
   nudge();
