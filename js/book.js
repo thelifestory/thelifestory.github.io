@@ -5,7 +5,7 @@
 import { transact, done, getMeta, setMeta, getAll } from './store.js';
 import { CHAPTERS } from './questions.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -70,6 +70,7 @@ export async function createBook({ title, author, cover, gift }) {
     helperName: gift?.name || '',
     helperEmail: gift?.email || '',
     createdAt: now(),
+    updatedAt: now(),
     changeCount: 1,
   };
   await transact(['meta', 'chapters'], 'readwrite', async (tx) => {
@@ -89,7 +90,7 @@ export async function saveBook(changes) {
   return transact(['meta'], 'readwrite', async (tx) => {
     const store = tx.objectStore('meta');
     const book = await done(store.get('book'));
-    const next = { ...book, ...changes, changeCount: (book.changeCount || 0) + 1 };
+    const next = { ...book, ...changes, updatedAt: now(), changeCount: (book.changeCount || 0) + 1 };
     store.put(next, 'book');
     return next;
   });
@@ -107,12 +108,12 @@ export async function addChapter(title) {
   const more = all.find((c) => c.id === 'more');
   const others = all.filter((c) => c.id !== 'more');
   const order = Math.max(0, ...others.map((c) => c.order)) + 1;
-  const chapter = { id: newId(), title: title.trim(), order, cameWithBook: false, removedAt: null };
+  const chapter = { id: newId(), title: title.trim(), order, cameWithBook: false, removedAt: null, updatedAt: now() };
   await transact(['chapters'], 'readwrite', (tx) => {
     const store = tx.objectStore('chapters');
     store.put(chapter);
     // "More stories" always stays last.
-    if (more && more.order <= order) store.put({ ...more, order: order + 1 });
+    if (more && more.order <= order) store.put({ ...more, order: order + 1, updatedAt: now() });
   });
   return chapter;
 }
@@ -121,7 +122,7 @@ export function renameChapter(id, title) {
   return transact(['chapters'], 'readwrite', async (tx) => {
     const store = tx.objectStore('chapters');
     const chapter = await done(store.get(id));
-    if (chapter && title.trim()) store.put({ ...chapter, title: title.trim() });
+    if (chapter && title.trim()) store.put({ ...chapter, title: title.trim(), updatedAt: now() });
   });
 }
 
@@ -132,8 +133,8 @@ export async function moveChapter(id, direction) {
   if (index < 0 || !other) return;
   await transact(['chapters'], 'readwrite', (tx) => {
     const store = tx.objectStore('chapters');
-    store.put({ ...list[index], order: other.order });
-    store.put({ ...other, order: list[index].order });
+    store.put({ ...list[index], order: other.order, updatedAt: now() });
+    store.put({ ...other, order: list[index].order, updatedAt: now() });
   });
 }
 
@@ -145,7 +146,7 @@ export async function removeChapter(id) {
     const store = tx.objectStore('chapters');
     const chapter = await done(store.get(id));
     if (!chapter || chapter.cameWithBook) return false;
-    store.put({ ...chapter, removedAt: now() });
+    store.put({ ...chapter, removedAt: now(), updatedAt: now() });
     return true;
   });
 }
@@ -256,6 +257,22 @@ export async function restoreVersion(storyId, n) {
     const next = { ...story, title: version.title, text: version.text, updatedAt: now(), deviceId: device, everWritten: true, changeCount: story.changeCount + 1 };
     stories.put(next);
     await done(tx.objectStore('versions').add({ storyId, title: version.title, text: version.text, reason: 'restored', sitting: null, from: null, deviceId: device, savedAt: now() }));
+    return next;
+  });
+}
+
+// A story changed on two devices: choose which one stays on top. The other stays in Earlier versions.
+export async function settleClash(id, useOther) {
+  const device = await deviceId();
+  return transact(['stories', 'versions'], 'readwrite', async (tx) => {
+    const store = tx.objectStore('stories');
+    const story = await done(store.get(id));
+    if (!story?.otherVersion) return story;
+    const other = story.otherVersion;
+    await keepVersion(tx, { storyId: id, title: story.title, text: story.text, reason: 'before-incoming', deviceId: story.deviceId });
+    await keepVersion(tx, { storyId: id, title: other.title, text: other.text, reason: 'other-device', deviceId: other.deviceId });
+    const next = { ...story, ...(useOther ? { title: other.title, text: other.text } : {}), otherVersion: null, updatedAt: now(), deviceId: device, changeCount: story.changeCount + 1 };
+    store.put(next);
     return next;
   });
 }

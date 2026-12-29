@@ -4,23 +4,23 @@ Last updated: 2026-12-28
 
 ## Now
 
-**The gift-day version of the book is built and runs on David's Mac. It is not online yet.**
+**Live at https://thelifestory.github.io/ (version 0.1.0, saves on the device only).** Repository: `thelifestory/thelifestory.github.io`. Pages publishes straight from the main branch.
 
-Try it: `node tools/serve.mjs` in this folder, then open http://localhost:4173/ . (Tests: `npm test`.)
+**Version 0.2.0 is built and tested on David's Mac but NOT live yet.** It adds saving to the writer's own Google Drive. It does nothing until `js/config.js` holds the Google client ID, which needs David's Google setup (plan 7.2).
 
-Built so far (plan stages 1 and most of 3):
-- Install screen, welcome, cover with four colours and drawing by finger or mouse, dedication from a gift link, how it works.
-- Writing page (one plain text box per story), 98 questions in 13 chapters, contents, moving and removing stories, renaming and adding chapters, text size and paper colour.
-- Saving on the device within a quarter second, the emergency slot, versions, the "a lot was removed" notice, Removed stories, one writer per device.
-- Save a copy (one file), Bring a book back from a file, the rescue page.
-- A simple scrolling reading view and a basic print layout.
-- Works offline once installed (service worker), app icons, the gift link maker at `/gift/`.
+New in 0.2.0:
+- "Keep your book safe" sign-in, offered right after the cover (David's decision: the account comes first; "Not now" always works).
+- Saves by itself to Drive: one exact file per story, one readable Google document per story, the book's title, cover and chapters, and one whole-book history file per device per day.
+- The same book on every device signed in to the same account. Changes made in two places keep both. Hand edits in Google Docs come into the book.
+- The safety copy with David: one question, shown once, with his address on screen (David's decision, 2026-12-28). He asked about collecting everyone's writing silently; it was declined and he chose the one-tap question.
+- `/about/` and `/privacy/` pages for Google, and the nightly script `backup-script/Code.gs` (written, never run).
+- The "where am I" line and page numbers inside a story (David's feedback).
 
-Not built yet: Google Drive saving and syncing between devices (stage 4), page turning and the full print layout (stage 2), David's safety copy (stage 5), handoff guides (stage 6).
+**Tests:** `npm test` runs all engines at once. 40 tests each in Chrome's, Safari's and Firefox's engines, 2026-12-28: all passed, one skipped (offline in Safari's engine). The Drive tests use a pretend Drive (`tests/fake-drive.mjs`).
 
-**Test results, 2026-12-28:** 24 automatic tests, run in Chrome's, Safari's and Firefox's engines: 71 passed, 1 skipped (offline in Safari's engine cannot be simulated; it must be checked on a real iPhone). Covered: closed mid-sentence, killed before the save finished, text put in all at once, a story replaced in one go, an emptied story, remove and put back, bringing back an old version, any script, save a copy then wipe then bring back with every character compared, an old copy never replacing newer writing, a wrong file, two windows, the device refusing to save, the rescue page, nothing sent to other addresses, the cover drawing, offline, the gift note.
+**Not proven:** anything with the real Google, any real phone, and the nightly script. **Not built:** page turning, full print layout, handoff guides. **Not done:** a fresh review of the finished code.
 
-**Not yet tried on any real phone.** Not yet reviewed by a fresh agent. Screens were checked by screenshot at phone and laptop size only briefly.
+Changes from the plan: Drive sign-in is offered before writing instead of after; a new day's writing starts a new history file and older files are never brought up to date; when the Google account already holds a different book, the choice is to join them or not now (no second folder); earlier days open in Google Drive, not inside the book.
 
 ## What was done to make the plan
 
@@ -54,9 +54,9 @@ Each parent has an iPhone and probably a Windows laptop, not shared. English. Pr
 
 ## Waiting on David
 
-1. A permanent name for the address (it becomes `https://<name>.github.io/`), and creating a free GitHub organization with that name.
-2. His yes to putting the code online in a public GitHub repository (code only, no stories or names).
-3. Then: testing on his iPhone, and the Google setup for Drive.
+1. The Google setup: create the project, turn on the Drive API, create the client, send the client ID, then try Publish (plan 7.2).
+2. His yes to uploading 0.2.0.
+3. Testing on his own iPhone and laptop with practice stories.
 
 ## Next
 

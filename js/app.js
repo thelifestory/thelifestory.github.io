@@ -5,6 +5,9 @@ import { h, button, readSettings, applySettings } from './ui.js';
 import { getMeta, setMeta } from './store.js';
 import { getBook, recoverDraft } from './book.js';
 import { writeScreen } from './write.js';
+import { startCloud, nudge } from './cloud.js';
+import { comeBack } from './google.js';
+import { connectScreen, helperScreen, daysScreen } from './drivescreens.js';
 import { installScreen, isInstalled, browserAllowed } from './install.js';
 import {
   welcomeScreen, coverScreen, drawScreen, dedicationScreen, howScreen, contentsScreen, questionsScreen,
@@ -12,7 +15,7 @@ import {
 } from './screens.js';
 
 const screens = {
-  install: installScreen,
+  install: installScreen, connect: connectScreen, helper: helperScreen, days: daysScreen,
   welcome: welcomeScreen, cover: coverScreen, draw: drawScreen, dedication: dedicationScreen, how: howScreen,
   contents: contentsScreen, questions: questionsScreen, write: writeScreen, read: readScreen, share: shareScreen,
   safe: safeScreen, removed: removedScreen, versions: versionsScreen, getback: getBackScreen, help: helpScreen,
@@ -38,6 +41,12 @@ const app = {
     return moving;
   },
   takeOver() { takeLock(true); },
+  // For the second copy: which story is on screen, and whether its words may change now.
+  openStory() { return current?.openStory || null; },
+  swapped() { if (currentAt?.name === 'write') app.go('write', currentAt.params, { replace: true, scroll: window.scrollY }); },
+  notice(what) {
+    if (current?.openStory && (!what.id || current.openStory.id === what.id)) { app.pendingNotice = null; current.openStory.notice(what); } else app.pendingNotice = what;
+  },
 };
 app.sheets = makeSheets(app);
 
@@ -55,6 +64,7 @@ async function show(name, params, { push = true, replace = false, scroll = 0 } =
   }
   root.replaceChildren(result.screen);
   current = result;
+  nudge(); // moves, renames and cover changes are saved to Drive too
   currentAt = { name, params };
   window.scrollTo(0, scroll);
   if (result.place) {
@@ -133,12 +143,17 @@ async function start() {
     document.documentElement.dataset.started = 'yes';
     return;
   }
+  const back = comeBack(); // returning from Google's own page
   app.gift = readGift();
   takeLock(false);
   await recoverDraft();
   const book = await getBook();
   setHelper(book?.helperName || app.gift?.name || '');
-  if (!book) {
+  await startCloud(app);
+  if (back) {
+    const fresh = localStorage.getItem('fb-connect-fresh') === '1';
+    await app.go('connect', { fresh, back }, { replace: true });
+  } else if (!book) {
     const first = isInstalled() || browserAllowed() ? 'welcome' : 'install';
     await app.go(first, {}, { replace: true });
   } else {

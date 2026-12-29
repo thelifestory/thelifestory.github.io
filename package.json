@@ -5,7 +5,7 @@
   "description": "Tools for testing Family Book. The app itself needs none of this: it is the plain files in this folder.",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "test": "PLAYWRIGHT_BROWSERS_PATH=./.pw-browsers playwright test"
+    "test": "tools/test-all.sh"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

@@ -3,12 +3,14 @@
 // Saving rules: docs/PLAN.md sections 6.2 and 6.3.
 
 import { say, detectDevice } from './words.js';
-import { h, button, whereLine } from './ui.js';
+import { h, button, whereLine, openSheet } from './ui.js';
 import {
   getStory, getBook, writeStory, addVersion, leaveStory, restoreVersion, listStories, listChapters,
   writeDraft, clearDraft, isBigRemoval, newId, deviceId,
 } from './book.js';
 import { saveCopy } from './bookfile.js';
+import { describe, confirmed, nudge, onChange } from './cloud.js';
+import { settleClash } from './book.js';
 
 const SAVE_DELAY = 250;        // ms after the last change
 const CHECK_EVERY = 2000;      // ms: catches text put in without the usual events
@@ -53,7 +55,13 @@ export async function writeScreen({ id }, app) {
   page.value = story.text;
   if (app.readOnly) { page.readOnly = true; title.readOnly = true; }
 
+  let shownStatus = '';
   function setStatus(kind) {
+    // Redrawing the same line would make a tap on its button miss.
+    const line = kind === 'saved' ? describe(confirmed(id, seen)) : null;
+    const now = JSON.stringify([kind, app.readOnly, line?.text, line?.label]);
+    if (now === shownStatus) return;
+    shownStatus = now;
     status.dataset.kind = kind;
     status.replaceChildren();
     if (app.readOnly) {
@@ -61,7 +69,12 @@ export async function writeScreen({ id }, app) {
     } else if (kind === 'saving') {
       status.append(say('saving'));
     } else if (kind === 'saved') {
-      status.append(h('span', { class: 'tick', 'aria-hidden': 'true' }, '✓ '), say('savedDevice'));
+      status.append(h('span', { class: 'tick', 'aria-hidden': 'true' }, '✓ '), line.text);
+      if (line.action) {
+        const act = button(line.label, line.action, 'small');
+        act.dataset.google = '1';
+        status.append(' ', act);
+      }
     } else {
       status.append(say('saveFailed'), ' ', button(say('saveCopyNow'), () => saveCopy({ override: { id, title: title.value, text: page.value } }), 'small'));
     }
@@ -149,6 +162,7 @@ export async function writeScreen({ id }, app) {
         clearDraft(id, seen);
         setStatus('saved');
       }
+      nudge();
       if (result.keptVersion) {
         const versionNumber = result.keptVersion;
         showNotice(say('bigRemoval'), say('putItBack'), async () => {
@@ -184,11 +198,38 @@ export async function writeScreen({ id }, app) {
   function changed() {
     if (app.readOnly) return;
     lastSeenValue = page.value;
+    // Leaving the field reports a change even when these words are already saved.
+    if (page.value === saved.text && title.value === saved.title && !pending && status.dataset.kind === 'saved') return;
     if (status.dataset.kind !== 'failed') setStatus('saving');
     draft();
     grow();
     schedule();
   }
+
+  // Notices about the copy in Drive.
+  function driveNotice(what) {
+    const versions = () => app.go('versions', { id });
+    if (what.kind === 'shrunk') showNotice(say('shrunk'), say('seeVersions'), versions);
+    if (what.kind === 'docs-edit') showNotice(say(what.adopted ? 'docsEdit' : 'docsEditKept'), say('seeVersions'), versions);
+    if (what.kind === 'folder-remade') showNotice(say('folderRemade'));
+  }
+  function showClash(other) {
+    showNotice(say('clash'), say('seeOther'), () => {
+      const settle = (close, use) => async () => {
+        close();
+        await flush();
+        await settleClash(id, use);
+        nudge();
+        app.go('write', { id }, { replace: true });
+      };
+      openSheet(say('otherOne'), (close) => [
+        other.title ? h('p', { dir: 'auto' }, h('strong', {}, other.title)) : null,
+        h('div', { class: 'reading-box', dir: 'auto' }, other.text),
+        h('div', { class: 'row' }, button(say('useOther'), settle(close, true)), button(say('keepMine'), settle(close, false), 'main')),
+      ]);
+    });
+  }
+  const stopListening = onChange(() => { if (status.dataset.kind === 'saved') setStatus('saved'); });
 
   title.addEventListener('input', changed);
   page.addEventListener('input', changed);
@@ -247,12 +288,25 @@ export async function writeScreen({ id }, app) {
 
   setStatus('saved');
   requestAnimationFrame(grow);
+  if (story.otherVersion && !app.readOnly) showClash(story.otherVersion);
+  else if (app.pendingNotice && (!app.pendingNotice.id || app.pendingNotice.id === id)) { driveNotice(app.pendingNotice); app.pendingNotice = null; }
 
   return {
     screen,
     place: { name: 'write', params: { id } },
+    openStory: {
+      id,
+      notice: driveNotice,
+      // Words on screen are never changed while a field is in use or a save is unfinished.
+      async canSwap() {
+        if (document.hasFocus() && (document.activeElement === page || document.activeElement === title)) return false;
+        await flush();
+        return title.value === saved.title && page.value === saved.text;
+      },
+    },
     async leave() {
       closed = true;
+      stopListening();
       clearInterval(checker);
       clearInterval(versionTimer);
       window.removeEventListener('scroll', onScroll);
@@ -268,6 +322,7 @@ export async function writeScreen({ id }, app) {
         return;
       }
       const outcome = await leaveStory(id, sitting);
+      nudge();
       if (outcome === 'removed-empty') app.flash = { kind: 'emptied', id };
     },
   };

@@ -11,6 +11,8 @@ import {
 } from './book.js';
 import { getMeta, setMeta } from './store.js';
 import { fromHtml, bringIn, saveCopy } from './bookfile.js';
+import { cloud, isSetUp } from './cloud.js';
+import { driveSection, helperSection, bringBackFromDrive } from './drivescreens.js';
 
 const COVER_NAMES = ['forest', 'wine', 'midnight', 'charcoal'];
 const SVG = 'http://www.w3.org/2000/svg';
@@ -156,7 +158,7 @@ export async function coverScreen({ fresh = false }, app) {
     await keep();
     if (!fresh) return app.go('contents');
     const book = await getBook();
-    return app.go(book.dedication ? 'dedication' : 'how');
+    return app.go(book.dedication ? 'dedication' : (isSetUp() ? 'connect' : 'how'), { fresh: true });
   }
 
   return {
@@ -263,7 +265,7 @@ export async function dedicationScreen(_params, app) {
       h('article', { class: 'paper card dedication' },
         h('p', { class: 'dedication-note', dir: 'auto' }, book.dedication),
         book.helperName ? h('p', { class: 'dedication-from', dir: 'auto' }, book.helperName) : null,
-        h('div', { class: 'stack' }, button(say('turnPage'), () => app.go('how'), 'main big')))),
+        h('div', { class: 'stack' }, button(say('turnPage'), () => app.go(isSetUp() ? 'connect' : 'how', { fresh: true }), 'main big')))),
   };
 }
 
@@ -333,7 +335,8 @@ export async function contentsScreen(_params, app) {
           book.author ? h('span', { class: 'book-author', dir: 'auto' }, `${say('by')} ${book.author}`) : null),
         last ? h('div', { class: 'stack' }, button(say('continueWith', { title: storyLabel(last) }), () => app.go('write', { id: last.id }), 'main big continue')) : null,
         h('p', { class: 'progress' }, progressLine),
-        done.stories > 0 ? h('p', { class: 'soft only-here' }, say('onlyHere')) : null,
+        done.stories > 0 && !cloud.connected && !isSetUp() ? h('p', { class: 'soft only-here' }, say('onlyHere')) : null,
+        !cloud.connected && isSetUp() ? h('p', { class: 'soft only-here' }, say('onlyHereDrive'), ' ', button(say('connectTitle'), () => app.go('connect'), 'small')) : null,
         list,
         app.readOnly ? null : h('div', { class: 'stack' }, button(say('addChapter'), () => app.sheets.newChapter())),
         h('nav', { class: 'grid-nav', 'aria-label': 'Book' },
@@ -512,10 +515,12 @@ export async function safeScreen(_params, app) {
         h('section', {}, h('h2', {}, say('onThisDevice')), h('p', {}, saved),
           kept === true ? h('p', { class: 'soft' }, say('keepPromiseYes')) : null,
           kept === false ? h('p', { class: 'soft' }, say('keepPromiseNo')) : null),
-        h('section', {}, h('h2', {}, say('driveTitle')), h('p', {}, say('driveSoon'))),
+        await driveSection(app),
+        await helperSection(app),
         h('section', {}, h('h2', {}, say('more')),
           h('div', { class: 'stack' },
             button(say('saveCopyTitle'), doSaveCopy, 'main'),
+            cloud.connected ? button(say('earlierDays'), () => app.go('days')) : null,
             button(say('removedStories'), () => app.go('removed')),
             button(say('newDevice'), () => openSheet(say('newDevice'), (close) => [
               h('ol', {}, WORDS.newDeviceSteps.map((step) => h('li', {}, say(step)))),
@@ -590,6 +595,7 @@ export async function getBackScreen(_params, app) {
     screen: h('main', { class: 'screen centre' },
       h('article', { class: 'paper card' },
         h('h1', {}, say('getBackTitle')),
+        isSetUp() ? [h('h2', {}, say('fromDriveTitle')), h('p', {}, say('fromDriveExplain')), bringBackFromDrive(app)] : null,
         h('h2', {}, say('fromFileTitle')),
         h('p', {}, say('fromFileExplain')),
         h('div', { class: 'stack' },
@@ -600,7 +606,7 @@ export async function getBackScreen(_params, app) {
             await tell(say('getBackTitle'), say('bookIsBack', { n: count }));
             app.go('contents');
           }, 'main big')),
-        h('p', { class: 'soft' }, say('fromDriveSoon')),
+        isSetUp() ? null : h('p', { class: 'soft' }, say('fromDriveSoon')),
         h('div', { class: 'stack' }, button(say('goBack'), () => app.go(book ? 'contents' : 'welcome'))))),
   };
 }
