@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Now
 
-**Version 0.3.0 is built and tested on this Mac, 2026-12-29, NOT uploaded.** Asked for by David: nicer reading pages, spacing, letters, cover colors and drawing. Three research helpers looked at book typography, covers and drawing, and design skills and repos; nothing was installed or copied in.
+**Version 0.3.0 is LIVE since 2026-12-29 (this replaces the 0.2.0 lines below).** Checked on the live site in Safari's and Chrome's engines: write, reload, read as pages, no errors. Asked for by David: nicer reading pages, spacing, letters, cover colors and drawing. Three research helpers looked at book typography, covers and drawing, and design skills and repos; nothing was installed or copied in.
 - Reading: separate sheets with a gap (`js/pages.js`), about 24 lines each, page numbers, page numbers in the contents, each story on its own sheet, the top bar stays and says "Page 2 of 5". Only the display is split; saved words are never touched. Printing uses whole paragraphs.
 - Writing: a slim gap between pages behind the words. It cannot be a true gap: the story stays one text box so typing, talking and undo stay safe.
 - Letters: Literata kept; "Plain" (the device's own sans letters) is a choice in Text size.
