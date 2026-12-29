@@ -16,9 +16,20 @@ New in 0.2.0:
 - `/about/` and `/privacy/` pages for Google, and the nightly script `backup-script/Code.gs` (written, never run).
 - The "where am I" line and page numbers inside a story (David's feedback).
 
-**Tests:** `npm test` runs all engines at once. 40 tests each in Chrome's, Safari's and Firefox's engines, 2026-12-28: all passed, one skipped (offline in Safari's engine). The Drive tests use a pretend Drive (`tests/fake-drive.mjs`).
+**Tests, 2026-12-28:** 53 tests in each of Chrome's, Safari's and Firefox's engines. All pass; one is skipped in Safari's engine (offline, checked on the simulator instead). `npm test` runs all three at once; on a busy Mac Firefox can time out, so run it alone before believing a failure. The Drive tests use a pretend Drive.
 
-**Not proven:** anything with the real Google, any real phone, and the nightly script. **Not built:** page turning, full print layout, handoff guides. **Not done:** a fresh review of the finished code.
+**Fresh review done.** It found 14 problems, 11 reproduced. All were fixed, and each reproduced one has a test, except that the Google page return is only tested for the wrong-account case.
+
+**Tried on Apple's iPhone simulator (iOS 27.2), version 0.2.0 from this Mac:**
+- Installing from Safari works. The real path is: lines button by the address, Share, View More, Add to Home Screen, Add. "Open as Web App" is on by default.
+- The gift note reaches the installed book. (The cookie idea in the plan did not work. The icon keeps the gift link instead: `js/manifest.js`.)
+- Cover drawing works. Text typed just before a force-close was there on reopening. The book opened with its server switched off.
+- Google's sign-in window opens inside the installed app and is not refused; a window can hand its answer back and close itself. Tested with a made-up client id, so a full sign-in is still unproven.
+- The simulator did NOT promise to keep storage (`persist` was false). The Drive copy matters.
+
+**Still not proven:** a real Google sign-in and upload, publishing the Google app, how long sign-in lasts, dictation, saving a file and printing on an iPhone, a real iPhone, a Windows laptop, and the nightly script (never run). **Not built:** page turning, full print layout, handoff guides.
+
+**The live version (0.1.0) has two known faults fixed in 0.2.0:** wrong iPhone install steps, and replacing a story in one go with another of similar length does not keep the old one.
 
 Changes from the plan: Drive sign-in is offered before writing instead of after; a new day's writing starts a new history file and older files are never brought up to date; when the Google account already holds a different book, the choice is to join them or not now (no second folder); earlier days open in Google Drive, not inside the book.
 
