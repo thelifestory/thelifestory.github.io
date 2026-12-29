@@ -3,11 +3,13 @@ import { expect } from '@playwright/test';
 
 export async function startBook(page, { name = 'Asha Rao', title = 'My Story' } = {}) {
   await skipInstall(page);
+  await page.route('https://accounts.google.com/**', (route) => route.abort()); // never the real Google in tests
   await page.goto('/');
   await page.getByRole('button', { name: 'Start my book' }).click();
   await page.getByLabel('Your name, as you would like it on the cover').fill(name);
   await page.getByLabel('A title for your book').fill(title);
   await page.getByRole('button', { name: 'Open my book' }).click();
+  await page.getByRole('button', { name: 'Not now' }).click(); // a writer who skips Google Drive
   await page.getByRole('button', { name: 'Start writing' }).click();
   await expect(page.getByLabel('Your story')).toBeVisible();
 }

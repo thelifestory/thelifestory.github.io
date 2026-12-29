@@ -6,7 +6,7 @@
 // Until it is filled in, the book still works fully and saves on the device; the
 // "second copy in Google Drive" button explains that it is not set up yet.
 
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '368340946130-ql0eob9gudebfnqfkvsf608c8jk790jd.apps.googleusercontent.com';
 
 // The one narrow permission: only files this app itself makes.
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';

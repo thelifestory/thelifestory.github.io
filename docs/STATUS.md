@@ -1,12 +1,14 @@
 # Family Book: where things stand
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## Now
 
 **Live at https://thelifestory.github.io/ (version 0.1.0, saves on the device only).** Repository: `thelifestory/thelifestory.github.io`. Pages publishes straight from the main branch.
 
-**Version 0.2.0 is built and tested on David's Mac but NOT live yet.** It adds saving to the writer's own Google Drive. It does nothing until `js/config.js` holds the Google client ID, which needs David's Google setup (plan 7.2).
+**Version 0.2.0 is built and tested on David's Mac but NOT live yet.** It adds saving to the writer's own Google Drive. `js/config.js` now holds the Google client ID (2026-12-29).
+
+**Google setup, 2026-12-29:** project "Family Book" (`family-book-519200`), Drive API on, audience External, web client for `https://thelifestory.github.io`. No card was asked for. The client secret is not used and was not kept. The app is still in "Testing", so nobody can sign in unless added as a test user. "Publish app" is greyed out until the Branding page is completed; its empty fields are the home page (`/about/`), privacy (`/privacy/`) and terms links. Those two pages go live with 0.2.0, so upload first, then Branding, then Publish. No real sign-in has been tried yet.
 
 New in 0.2.0:
 - "Keep your book safe" sign-in, offered right after the cover (David's decision: the account comes first; "Not now" always works).
@@ -17,6 +19,8 @@ New in 0.2.0:
 - The "where am I" line and page numbers inside a story (David's feedback).
 
 **Tests, 2026-12-28:** 53 tests in each of Chrome's, Safari's and Firefox's engines. All pass; one is skipped in Safari's engine (offline, checked on the simulator instead). `npm test` runs all three at once; on a busy Mac Firefox can time out, so run it alone before believing a failure. The Drive tests use a pretend Drive.
+
+**Tests again with the client ID in, 2026-12-29:** Chrome's engine 53 passed; Safari's 52 passed, 1 skipped; Firefox's 52 passed and the offline test failed because the test's own request blocking bypasses the service worker there. With the test corrected it passed 5 out of 5 in Firefox and Chrome.
 
 **Fresh review done.** It found 14 problems, 11 reproduced. All were fixed, and each reproduced one has a test, except that the Google page return is only tested for the wrong-account case.
 
@@ -65,7 +69,7 @@ Each parent has an iPhone and probably a Windows laptop, not shared. English. Pr
 
 ## Waiting on David
 
-1. The Google setup: create the project, turn on the Drive API, create the client, send the client ID, then try Publish (plan 7.2).
+1. His yes to finishing the Branding page and pressing Publish (the rest of the Google setup is done).
 2. His yes to uploading 0.2.0.
 3. Testing on his own iPhone and laptop with practice stories.
 

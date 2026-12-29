@@ -255,7 +255,7 @@ test('the rescue page does not create an empty book on a clean device', async ({
   await waitSaved(page);
 });
 
-test('nothing is sent anywhere except the book\'s own address', async ({ page }) => {
+test('a writer who skips Google sends nothing anywhere; only Google\'s sign-in button is fetched', async ({ page }) => {
   const elsewhere = [];
   page.on('request', (request) => { if (!request.url().startsWith('http://localhost:4173/') && !request.url().startsWith('blob:') && !request.url().startsWith('data:')) elsewhere.push(request.url()); });
   await startBook(page);
@@ -263,7 +263,8 @@ test('nothing is sent anywhere except the book\'s own address', async ({ page })
   await waitSaved(page);
   await page.getByRole('button', { name: 'Contents' }).click();
   await page.getByRole('button', { name: 'Read my book' }).click();
-  expect(elsewhere).toEqual([]);
+  expect(elsewhere.filter((url) => url !== 'https://accounts.google.com/gsi/client')).toEqual([]);
+  expect(elsewhere.length).toBeLessThanOrEqual(1);
 });
 
 test('drawing on the cover is kept', async ({ page }) => {
@@ -304,6 +305,7 @@ test('with no internet, the installed book still opens and saves', async ({ page
   test.skip(browserName === 'webkit', 'Playwright cannot take WebKit offline with a service worker; proven on a real iPhone instead.');
   await page.addInitScript(() => { try { localStorage.setItem('fb-offline-test', '1'); } catch {} });
   await startBook(page);
+  await page.unrouteAll(); // in Firefox, Playwright's request blocking bypasses the service worker
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
