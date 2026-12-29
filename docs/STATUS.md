@@ -4,11 +4,11 @@ Last updated: 2026-12-29
 
 ## Now
 
-**Live at https://thelifestory.github.io/ (version 0.1.0, saves on the device only).** Repository: `thelifestory/thelifestory.github.io`. Pages publishes straight from the main branch.
+**Live at https://thelifestory.github.io/ (version 0.2.0, uploaded 2026-12-29; saves on the device and, once signed in, to the writer's own Google Drive).** Repository: `thelifestory/thelifestory.github.io`. Pages publishes straight from the main branch.
 
-**Version 0.2.0 is built and tested on David's Mac but NOT live yet.** It adds saving to the writer's own Google Drive. `js/config.js` now holds the Google client ID (2026-12-29).
+**Version 0.2.0 is live.** It adds saving to the writer's own Google Drive. `js/config.js` now holds the Google client ID (2026-12-29).
 
-**Google setup, 2026-12-29:** project "Family Book" (`family-book-519200`), Drive API on, audience External, web client for `https://thelifestory.github.io`. No card was asked for. The client secret is not used and was not kept. The app is still in "Testing", so nobody can sign in unless added as a test user. "Publish app" is greyed out until the Branding page is completed; its empty fields are the home page (`/about/`), privacy (`/privacy/`) and terms links. Those two pages go live with 0.2.0, so upload first, then Branding, then Publish. No real sign-in has been tried yet.
+**Google setup, 2026-12-29:** project "Family Book" (`family-book-519200`), Drive API on, audience External, web client for `https://thelifestory.github.io`. No card was asked for. The client secret is not used and was not kept. Published ("In production") on 2026-12-29 with `/about/` and `/privacy/` as its links; Google accepted the free github.io address. Google says no verification is needed because no sensitive permission is asked for. Its Branding status says the name "Family Book" is not shown to users; the sign-in window says "thelifestory.github.io" instead. On the live site, the sign-in window opens and asks for an email in Chrome's and Safari's engines. No real sign-in has been tried yet.
 
 New in 0.2.0:
 - "Keep your book safe" sign-in, offered right after the cover (David's decision: the account comes first; "Not now" always works).
@@ -33,7 +33,7 @@ New in 0.2.0:
 
 **Still not proven:** a real Google sign-in and upload, publishing the Google app, how long sign-in lasts, dictation, saving a file and printing on an iPhone, a real iPhone, a Windows laptop, and the nightly script (never run). **Not built:** page turning, full print layout, handoff guides.
 
-**The live version (0.1.0) has two known faults fixed in 0.2.0:** wrong iPhone install steps, and replacing a story in one go with another of similar length does not keep the old one.
+**Version 0.1.0 had two faults, fixed in 0.2.0:** wrong iPhone install steps, and replacing a story in one go with another of similar length does not keep the old one.
 
 Changes from the plan: Drive sign-in is offered before writing instead of after; a new day's writing starts a new history file and older files are never brought up to date; when the Google account already holds a different book, the choice is to join them or not now (no second folder); earlier days open in Google Drive, not inside the book.
 
@@ -69,8 +69,7 @@ Each parent has an iPhone and probably a Windows laptop, not shared. English. Pr
 
 ## Waiting on David
 
-1. His yes to finishing the Branding page and pressing Publish (the rest of the Google setup is done).
-2. His yes to uploading 0.2.0.
+1. A test on his own iPhone: install, sign in, write an invented line, check the Family Book folder in his Drive.
 3. Testing on his own iPhone and laptop with practice stories.
 
 ## Next
