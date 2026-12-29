@@ -147,7 +147,7 @@ input[type="text"]:focus { outline: none; border-bottom-color: var(--ink); box-s
 .cover:has(.cover-drawing) .cover-words { align-self: end; padding-bottom: 1.2rem; }
 .cover:has(.cover-drawing) .cover-title { font-size: 1.1rem; }
 .cover:has(.cover-drawing) .cover-rule { margin: .4rem auto; }
-.drawing-cover { width: min(100%, 22rem); }
+.drawing-cover { margin-top: 1rem; width: min(100%, 22rem); }
 .drawing-surface { touch-action: none; cursor: crosshair; }
 .swatches { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
 .swatch, .pen { display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .4em .8em; margin: 0; border: 1.5px solid var(--rule); border-radius: 4px; font-weight: 500; cursor: pointer; }

@@ -104,7 +104,7 @@ function takeLock(steal) {
 }
 
 // The gift link: #gift=<base64url of {"name","note","email"}>. The part after # is not sent to the website.
-// The cookie below is, with each request for the app's own files, so it is removed once the book has the gift.
+// The installed iPhone book has its own storage, so the gift travels in the icon's address: see manifest.js.
 const pad = (code) => { const b = code.replace(/-/g, '+').replace(/_/g, '/'); return b + '='.repeat((4 - (b.length % 4)) % 4); };
 
 function readGift() {
@@ -120,21 +120,10 @@ function readGift() {
         email: String(parsed.email || '').slice(0, 120),
       };
       localStorage.setItem('fb-gift', JSON.stringify(gift));
-      // An iPhone copies cookies into the Home Screen app when it is added (iOS 17.2 and later),
-      // so the gift also travels as a cookie. The address keeps its #gift part for the same reason.
-      document.cookie = `fbgift=${match[1]}; max-age=${60 * 60 * 24 * 14}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
     } else {
       gift = JSON.parse(localStorage.getItem('fb-gift') || 'null');
-      const cookie = /(?:^|; )fbgift=([^;]+)/.exec(document.cookie);
-      if (!gift && cookie) {
-        const bytes = Uint8Array.from(atob(pad(cookie[1])), (c) => c.charCodeAt(0));
-        const parsed = JSON.parse(new TextDecoder().decode(bytes));
-        gift = { name: String(parsed.name || '').slice(0, 60), note: String(parsed.note || '').slice(0, 500), email: String(parsed.email || '').slice(0, 120) };
-        localStorage.setItem('fb-gift', JSON.stringify(gift));
-      }
     }
   } catch { gift = null; }
-  if (isInstalled()) document.cookie = 'fbgift=; max-age=0; path=/';
   return gift;
 }
 

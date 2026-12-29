@@ -16,8 +16,9 @@ export const WORDS = {
   installTitle: 'A book for your life story',
   installWhy: 'First, put it on your Home Screen. Then it opens with one tap, works without the internet, and keeps your writing safe on this {device}.',
   installIos: [
-    'Tap the Share button, a square with an arrow pointing up. If you cannot see it, tap the ••• button first, then Share.',
-    'Scroll down and tap Add to Home Screen.',
+    'Tap the small button with three lines, to the left of the address at the bottom of the screen. On an older iPhone, skip this step.',
+    'Tap Share. It is a square with an arrow pointing up.',
+    'Tap View More, then tap Add to Home Screen. On an older iPhone, scroll down to find it.',
     'If you see Open as Web App, leave it turned on. Then tap Add.',
     'Go to your Home Screen and tap My Book.',
   ],

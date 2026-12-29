@@ -10,7 +10,7 @@ const CACHE = `family-book-${VERSION}`;
 const FILES = [
   './', 'index.html', 'rescue.html', 'app.webmanifest',
   'css/book.css', 'css/print.css', 'css/rescue.css',
-  'js/app.js', 'js/book.js', 'js/bookfile.js', 'js/cloud.js', 'js/config.js', 'js/drive.js', 'js/drivescreens.js', 'js/google.js', 'js/install.js', 'js/keep.js', 'js/questions.js', 'js/rescue.js',
+  'js/app.js', 'js/book.js', 'js/bookfile.js', 'js/cloud.js', 'js/config.js', 'js/drive.js', 'js/drivescreens.js', 'js/google.js', 'js/install.js', 'js/keep.js', 'js/manifest.js', 'js/questions.js', 'js/rescue.js',
   'js/screens.js', 'js/store.js', 'js/ui.js', 'js/watchdog.js', 'js/words.js', 'js/write.js',
   'fonts/Literata.ttf', 'fonts/Literata-Italic.ttf',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png',
