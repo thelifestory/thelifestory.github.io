@@ -131,6 +131,7 @@ function readGift() {
 
 async function start() {
   applySettings(readSettings());
+  document.addEventListener('touchstart', () => {}, { passive: true }); // iPhones only show a pressed look when a page listens for touch
   if (!('indexedDB' in window) || !window.crypto || !('replaceChildren' in Element.prototype)) {
     root.replaceChildren(h('main', { class: 'screen centre' }, h('article', { class: 'paper card' }, h('p', {}, say('tooOld')))));
     document.documentElement.dataset.started = 'yes';

@@ -56,6 +56,36 @@ export async function writeScreen({ id }, app) {
   page.value = story.text;
   if (app.readOnly) { page.readOnly = true; title.readOnly = true; }
 
+  const pageCount = h('span', {}); // "Page 2 of 3"
+  const bar = h('header', { class: 'bar' },
+    button(say('contents'), () => app.go('contents')),
+    h('span', { class: 'bar-gap' }),
+    button(say('more'), () => app.sheets.storyMore(id, { flush })),
+    whereLine(book.title, chapter ? chapter.title : '',
+      say('whereStory', { n: stories.filter((s) => s.chapterId === story.chapterId).findIndex((s) => s.id === id) + 1, of: stories.filter((s) => s.chapterId === story.chapterId).length }),
+      pageCount));
+
+  // The status line and notices sit at the top of the story. One that matters (a failed save,
+  // "Put it back") must be seen from anywhere in a long story, so it is held in view, just
+  // below the buttons, or at the top of what is visible when the keyboard has pushed those away.
+  const messages = h('div', { class: 'messages' }, status, notice);
+  const slot = h('div', { class: 'messages-slot' }, messages);
+  let slotHeight = 0;
+  function placeMessages() {
+    if (!slot.isConnected) return;
+    const view = window.visualViewport;
+    const matters = !notice.hidden || status.dataset.kind === 'failed' || app.readOnly;
+    const top = Math.max(view?.offsetTop || 0, bar.getBoundingClientRect().bottom);
+    const passed = slot.getBoundingClientRect().top < top - 1;
+    const hold = matters && passed;
+    if (!passed) slotHeight = messages.offsetHeight;
+    // Once scrolled past, its place keeps one height, so a new message never moves the words being written.
+    slot.style.height = passed ? `${slotHeight}px` : '';
+    messages.classList.toggle('held', hold);
+    messages.style.top = hold ? `${top}px` : '';
+    messages.style.maxHeight = hold ? `${Math.max(80, (view?.offsetTop || 0) + (view?.height || window.innerHeight) - top - 90)}px` : '';
+  }
+
   let shownStatus = '';
   function setStatus(kind) {
     // Redrawing the same line would make a tap on its button miss.
@@ -81,21 +111,22 @@ export async function writeScreen({ id }, app) {
     } else {
       status.append(say('saveFailed'), ' ', ownTap(button(say('saveCopyNow'), () => saveCopy({ override: { id, title: title.value, text: page.value } }), 'small')));
     }
+    placeMessages();
   }
 
   function showNotice(message, actionLabel, action) {
     notice.replaceChildren(
       h('span', {}, message), ' ',
-      actionLabel ? button(actionLabel, async () => { await action(); notice.hidden = true; }, 'small') : null,
-      button(say('close'), () => { notice.hidden = true; }, 'small quiet'));
+      actionLabel ? button(actionLabel, async () => { await action(); notice.hidden = true; placeMessages(); }, 'small') : null,
+      button(say('close'), () => { notice.hidden = true; placeMessages(); }, 'small quiet'));
     notice.hidden = false;
+    placeMessages();
   }
 
   // The story is one text box, so that typing, talking and undo stay dependable.
   // It is shown as book pages: a slim gap every PAGE_LINES lines, behind the words
   // so it can never cover them, and "Page 2 of 3" in the line above.
   const marks = h('div', { class: 'page-marks', 'aria-hidden': 'true' });
-  const pageCount = h('span', {});
   let pageHeight = 0;
   let pages = 1;
 
@@ -130,8 +161,10 @@ export async function writeScreen({ id }, app) {
     }
     layoutPages();
   }
-  const onScroll = () => showPage();
+  const onScroll = () => { showPage(); placeMessages(); };
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.visualViewport?.addEventListener('scroll', placeMessages);
+  window.visualViewport?.addEventListener('resize', placeMessages);
   window.addEventListener('resize', grow);
 
   function draft(force = false) {
@@ -268,15 +301,8 @@ export async function writeScreen({ id }, app) {
   }
 
   const screen = h('main', { class: 'screen write' },
-    h('header', { class: 'bar' },
-      button(say('contents'), () => app.go('contents')),
-      h('span', { class: 'bar-gap' }),
-      button(say('more'), () => app.sheets.storyMore(id, { flush })),
-      whereLine(book.title, chapter ? chapter.title : '',
-      say('whereStory', { n: stories.filter((s) => s.chapterId === story.chapterId).findIndex((s) => s.id === id) + 1, of: stories.filter((s) => s.chapterId === story.chapterId).length }),
-      pageCount)),
-    status,
-    notice,
+    bar,
+    slot,
     h('article', { class: 'paper page' },
       h('div', { class: 'ribbon', 'aria-hidden': 'true' }),
       h('p', { class: 'chapter-name', dir: 'auto' }, chapter ? chapter.title : ''),
@@ -290,7 +316,7 @@ export async function writeScreen({ id }, app) {
       next ? button(say('nextStory'), () => app.go('write', { id: next.id })) : h('span')));
 
   setStatus('saved');
-  requestAnimationFrame(grow);
+  requestAnimationFrame(() => { grow(); placeMessages(); });
   if (story.otherVersion && !app.readOnly) showClash(story.otherVersion);
   else if (app.pendingNotice && (!app.pendingNotice.id || app.pendingNotice.id === id)) { driveNotice(app.pendingNotice); app.pendingNotice = null; }
 
@@ -313,6 +339,8 @@ export async function writeScreen({ id }, app) {
       clearInterval(checker);
       clearInterval(versionTimer);
       window.removeEventListener('scroll', onScroll);
+      window.visualViewport?.removeEventListener('scroll', placeMessages);
+      window.visualViewport?.removeEventListener('resize', placeMessages);
       window.removeEventListener('resize', grow);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onHide);

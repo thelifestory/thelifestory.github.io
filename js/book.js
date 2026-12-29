@@ -5,7 +5,7 @@
 import { transact, done, getMeta, setMeta, getAll } from './store.js';
 import { CHAPTERS } from './questions.js';
 
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.4.2';
 
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();

@@ -339,7 +339,7 @@ test('a long story shows page numbers, and the top line says where you are', asy
   await expect(page.locator('.page-mark').first()).toBeAttached();
   await expect(page.getByLabel('Where you are in the book')).toContainText('Early years');
   await expect(page.getByLabel('Where you are in the book')).toContainText('Story 1 of 1');
-  await expect(page.getByLabel('Where you are in the book')).toContainText(/Page \d+ of \d+/);
+  await expect(page.getByLabel('Where you are in the book')).toContainText(/Page\s\d+\sof\s\d+/);
 });
 
 test('a story replaced by a different one of the same length: the old words are kept', async ({ page }) => {
@@ -656,4 +656,108 @@ test('the design picked for a new book is kept without drawing', async ({ page }
   await page.getByRole('radio', { name: 'Hills' }).check();
   await page.getByRole('button', { name: 'Open my book' }).click();
   await expect.poll(() => page.evaluate(async () => (await (await import('/js/store.js')).getMeta('book'))?.coverDesign)).toBe('hills');
+});
+
+// ---------- comfort on a phone ----------
+const inSight = (page, selector) => page.evaluate((s) => {
+  const box = document.querySelector(s).getBoundingClientRect();
+  return box.height > 0 && box.top >= document.querySelector('.bar').getBoundingClientRect().bottom - 1 && box.bottom <= window.innerHeight;
+}, selector);
+const farDown = async (page) => { await page.evaluate(() => window.scrollTo(0, 1200)); await page.waitForTimeout(150); };
+
+test('far down a long story, a failed save and "Put it back" stay in sight and nothing jumps', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await startBook(page);
+  await storyBox(page).fill('We walked to the market early.\n'.repeat(90));
+  await waitSaved(page);
+  await farDown(page);
+  const textTop = () => storyBox(page).evaluate((el) => el.getBoundingClientRect().top);
+  const before = await textTop();
+  await page.evaluate(() => { window.realPut = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await storyBox(page).evaluate((el) => { el.value += 'More.'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('.status')).toHaveAttribute('data-kind', 'failed');
+  expect(await inSight(page, '.status')).toBe(true);
+  await expect(page.getByRole('button', { name: 'Save a copy now' })).toBeVisible();
+  expect(Math.abs(await textTop() - before)).toBeLessThan(2);
+  // Back at the top it returns to its ordinary place.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.messages')).not.toHaveClass(/held/);
+  await farDown(page);
+  await expect(page.locator('.messages')).toHaveClass(/held/);
+  // It goes away by itself once saving works again.
+  await page.evaluate(() => { IDBObjectStore.prototype.put = window.realPut; });
+  await expect(page.locator('.status')).toHaveAttribute('data-kind', 'saved', { timeout: 10000 });
+  await expect(page.locator('.messages')).not.toHaveClass(/held/);
+  await storyBox(page).evaluate((el) => { el.value = el.value.slice(0, 1200); el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(page.locator('.notice')).toContainText('A lot of this story was just removed.');
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await page.waitForTimeout(150);
+  expect(await inSight(page, '.notice')).toBe(true);
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await expect(storyBox(page)).toHaveValue(/More\.$/);
+  await expect(page.locator('.notice')).toBeHidden();
+});
+
+test('a phone set to large text starts larger, and the writer\'s own choice wins', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...args) => (args[1] === '-apple-system-body' ? true : supports(...args));
+    const real = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (el, ...rest) => (el.tagName === 'SPAN' && el.hidden && el.parentNode === document.body ? { fontSize: localStorage.getItem('test-phone') || '23px' } : real(el, ...rest));
+  });
+  await startBook(page);
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-size', '4');
+  await page.evaluate(() => localStorage.setItem('test-phone', '17px'));
+  await page.reload();
+  await expect(html).toHaveAttribute('data-size', '2'); // nothing was picked, so it still follows the phone
+  await page.evaluate(() => localStorage.setItem('test-phone', '28px'));
+  await page.reload();
+  await expect(html).toHaveAttribute('data-size', '5');
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Text size' }).click();
+  for (let i = 0; i < 3; i += 1) await page.getByRole('button', { name: 'Smaller' }).click();
+  await expect(html).toHaveAttribute('data-size', '2');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-size', '2');
+  // A size picked in an older version is kept.
+  await page.evaluate(() => localStorage.setItem('fb-settings', JSON.stringify({ size: 3, paper: 'white', letters: 'book' })));
+  await page.reload();
+  await expect(html).toHaveAttribute('data-size', '3');
+});
+
+test('controls answer a press and are not selected like text; story words still are', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('The lemon tree.');
+  await waitSaved(page);
+  const select = (locator) => locator.evaluate((el) => { const s = getComputedStyle(el); return s.userSelect || s.webkitUserSelect; });
+  expect(await select(page.getByRole('button', { name: 'More' }))).toBe('none');
+  expect(await select(storyBox(page))).not.toBe('none');
+  await page.getByRole('button', { name: 'Contents' }).click();
+  for (const name of ['.story-row', '.chapter-button', '.title-button', '.dark-button']) {
+    const control = page.locator(name).first();
+    const paint = () => control.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const resting = await paint();
+    await control.hover();
+    await page.mouse.down();
+    expect(await paint(), name).not.toBe(resting);
+    await page.mouse.move(1, 1); // sliding off cancels the press
+    await page.mouse.up();
+  }
+  await page.getByRole('button', { name: 'Read my book' }).click();
+  expect(await select(page.locator('.leaf .words').first())).not.toBe('none');
+});
+
+test('Increase Contrast darkens faint words and lines on every paper', async ({ page }) => {
+  await startBook(page);
+  const colours = () => page.evaluate(() => { const s = getComputedStyle(document.querySelector('.story-title')); return [s.borderBottomColor, getComputedStyle(document.querySelector('.chapter-name')).color]; });
+  for (const paper of ['cream', 'white', 'night']) {
+    await page.evaluate(async (value) => { const ui = await import('/js/ui.js'); ui.applySettings({ ...ui.readSettings(), paper: value }); }, paper);
+    await page.emulateMedia({ contrast: 'no-preference' });
+    const usual = await colours();
+    await page.emulateMedia({ contrast: 'more' });
+    const strong = await colours();
+    expect(strong[0]).not.toBe(usual[0]);
+    expect(strong[1]).not.toBe(usual[1]);
+  }
 });

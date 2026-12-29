@@ -84,7 +84,7 @@ export const WORDS = {
   textSize: 'Text size',
   more: 'More',
   differentQuestion: 'A different question',
-  titlePlaceholder: 'Give this story a title (if you like)',
+  titlePlaceholder: 'Title (if you like)',
   titleLabel: 'Title of this story',
   pagePlaceholderTouch: 'Start anywhere. Type, or tap the microphone on your keyboard and talk.',
   pagePlaceholderComputer: 'Start anywhere. Type, or talk.',
@@ -94,8 +94,8 @@ export const WORDS = {
   addStory: 'Add a new story',
 
   // Where am I in the book
-  whereStory: 'Story {n} of {of}',
-  wherePage: 'Page {n} of {of}',
+  whereStory: 'Story\u00a0{n}\u00a0of\u00a0{of}',
+  wherePage: 'Page\u00a0{n}\u00a0of\u00a0{of}',
   pageMark: 'Page {n}',
   reading: 'Reading',
 

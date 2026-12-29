@@ -825,6 +825,7 @@ export function makeSheets(app) {
         const bigger = button(say('bigger'), () => change(1));
         function change(step) {
           settings.size = Math.min(MAX_SIZE, Math.max(1, settings.size + step));
+          if (step) settings.sizeChosen = true; // from now on their choice wins over the phone's setting
           applySettings(settings);
           smaller.disabled = settings.size === 1;
           bigger.disabled = settings.size === MAX_SIZE;

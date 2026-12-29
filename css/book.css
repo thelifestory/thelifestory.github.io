@@ -75,7 +75,6 @@ a { color: inherit; }
   min-height: 3rem; padding: .6em 1em; cursor: pointer; text-align: center;
   touch-action: manipulation;
 }
-.btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.main { background: var(--cloth); border-color: var(--cloth); color: var(--gold); }
 :root[data-paper="night"] .btn.main { border-color: var(--gold); }
@@ -325,3 +324,30 @@ ol { padding-left: 1.4em; } ol li { margin: .5em 0; }
 .contents-top { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem 0 0; }
 .contents-top .where { flex: 1; margin: 0; }
 @media (min-width: 600px) { .contents-top { max-width: 42rem; margin: 0 auto; padding: 0 0 .6rem; } .contents-top .where { padding: 0; } .contents-top .btn { --btn-ink: #E8D9A8; --btn-rule: rgba(232, 217, 168, .45); } }
+
+/* ---------- messages that matter, held in view while writing (js/write.js) ---------- */
+.messages-slot { display: flow-root; }
+.messages.held { position: fixed; left: 0; right: 0; z-index: 3; overflow-y: auto; overscroll-behavior: contain; max-width: 42rem; margin: 0 auto; }
+.messages.held > * { box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.messages.held .status[data-kind="saved"]:not(:has(.btn)), .messages.held .status[data-kind="saving"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.messages.held .status { background: var(--paper); color: var(--ink); opacity: 1; --btn-ink: var(--ink); --btn-rule: var(--soft); }
+
+/* ---------- touch: every control answers the finger, and none is selected like text ---------- */
+:is(button, summary, .choice, .tick-row, .book-contents a) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+:root { --press: color-mix(in srgb, var(--ink) 14%, transparent); }
+.btn:active:not(:disabled) { transform: translateY(1px); background-color: color-mix(in srgb, var(--btn-ink) 18%, transparent); }
+.btn.main:active:not(:disabled) { background-color: color-mix(in srgb, var(--cloth) 72%, #000); }
+:is(.story-row, .question-row, .chapter-button, .title-button, .question-group summary, .tick-row, .book-contents a):active { background-color: var(--press); box-shadow: -.5rem 0 0 var(--press), .5rem 0 0 var(--press); }
+.choice:active :is(.cloth-sample, .ink-sample, .pen-sample, .paper-sample, .letter-sample) { opacity: .65; }
+.sheet, .reading-box { overscroll-behavior: contain; }
+/* On phones a finger on a short sheet would still move the page behind it. */
+@media (hover: none) and (pointer: coarse) { html:has(> body > .sheet[open]) { overflow: hidden; } }
+
+/* On a narrow screen the writing page's line starts at the chapter, so it fits. */
+@media (max-width: 599px) { .write .where > span:nth-child(-n+2) { display: none; } }
+
+/* The device's Increase Contrast setting: darker second words and lines. */
+@media screen and (prefers-contrast: more) {
+  :root[data-paper] { --soft: color-mix(in srgb, var(--ink) 88%, var(--paper)); --rule: color-mix(in srgb, var(--ink) 60%, var(--paper)); }
+  .where, .status:not([data-kind="failed"]) { opacity: 1; }
+}

@@ -85,17 +85,38 @@ export function day(iso) {
 
 // Settings that must apply before the first paint are mirrored in localStorage.
 const SIZES = 5;
+const USUAL_SIZE = 2;
+// An iPhone or iPad tells a page how large its owner has set text (17px is the usual).
+// Someone who already uses large text starts with larger words here too.
+let phoneSize = 0;
+function startingSize() {
+  if (phoneSize) return phoneSize;
+  phoneSize = USUAL_SIZE;
+  if (document.body && CSS.supports('font', '-apple-system-body')) {
+    const probe = h('span', { hidden: true });
+    probe.style.font = '-apple-system-body';
+    document.body.append(probe);
+    const px = parseFloat(getComputedStyle(probe).fontSize) || 0;
+    probe.remove();
+    phoneSize = px >= 28 ? 5 : px >= 23 ? 4 : px >= 19 ? 3 : USUAL_SIZE;
+  }
+  return phoneSize;
+}
 export function readSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem('fb-settings') || '{}');
-    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream', letters: stored.letters === 'plain' ? 'plain' : 'book', light: stored.light === 'white' ? 'white' : 'cream' };
-  } catch { return { size: 2, paper: 'cream', letters: 'book', light: 'cream' }; }
+    // Before 0.4.2 the usual size was stored even when nobody had picked it.
+    const sizeChosen = Boolean(Number(stored.size)) && (stored.sizeChosen === true || Number(stored.size) !== USUAL_SIZE);
+    return { size: sizeChosen ? Math.min(SIZES, Math.max(1, Number(stored.size))) : startingSize(), sizeChosen, paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream', letters: stored.letters === 'plain' ? 'plain' : 'book', light: stored.light === 'white' ? 'white' : 'cream' };
+  } catch { return { size: startingSize(), sizeChosen: false, paper: 'cream', letters: 'book', light: 'cream' }; }
 }
 export function applySettings(settings) {
   document.documentElement.dataset.size = String(settings.size);
   document.documentElement.dataset.paper = settings.paper;
   document.documentElement.dataset.letters = settings.letters;
-  try { localStorage.setItem('fb-settings', JSON.stringify(settings)); } catch { /* cosmetic only */ }
+  const sizeChosen = settings.sizeChosen || settings.size !== startingSize();
+  const kept = { ...settings, sizeChosen, size: sizeChosen ? settings.size : undefined };
+  try { localStorage.setItem('fb-settings', JSON.stringify(kept)); } catch { /* cosmetic only */ }
   window.dispatchEvent(new Event('fb-settings'));
 }
 // One tap between dark and light, going back to whichever light paper they had.
