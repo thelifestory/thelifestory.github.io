@@ -46,7 +46,7 @@ export const WORDS = {
   coverBookTitle: 'A title for your book',
   coverColour: 'The color of the cover',
   coverDesign: 'The design',
-  designs: { plain: 'Plain', border: 'Border', corners: 'Corners' },
+  designs: { plain: 'Plain', border: 'Border', corners: 'Leaves', vine: 'Vine', flowers: 'Flowers', sun: 'Sunrise', hills: 'Hills', waves: 'Waves', stars: 'Stars', birds: 'Birds', arch: 'Arch', deco: 'Fans', diamonds: 'Diamonds', quilt: 'Quilt', hearts: 'Hearts' },
   coverLater: 'You can change all of this later.',
   openBook: 'Open my book',
   saveCover: 'Done',
@@ -141,10 +141,12 @@ export const WORDS = {
   smaller: 'A smaller',
   bigger: 'A bigger',
   sizeSample: 'The house had a blue door and a lemon tree.',
+  darkMode: 'Dark mode',
+  lightMode: 'Light mode',
   letters: 'Letters',
   letterKinds: { book: 'Book', plain: 'Plain' },
   paper: 'Paper',
-  papers: { cream: 'Cream', white: 'White', night: 'Night' },
+  papers: { cream: 'Cream', white: 'White', night: 'Dark' },
   done: 'Done',
 
   // More sheet

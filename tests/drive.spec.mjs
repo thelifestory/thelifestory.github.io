@@ -300,16 +300,19 @@ test('coming back from Google\'s page with another account uploads nothing there
   await storyBox(page).fill('Private words.');
   await inDrive(page);
   const other = new FakeDrive('someone.else@example.com');
-  Object.assign(drive, { files: other.files, account: other.account, slow: (r) => r.url().includes('/about') });
+  drive.others = { 'their-token': other };
+  drive.slow = (r) => r.url().includes('/about');
   await page.evaluate(() => {
     localStorage.removeItem('fb-google');
     localStorage.setItem('fb-google-state', JSON.stringify({ state: 'abc', why: { purpose: 'renew' } }));
   });
-  await page.goto('/?x=1#state=abc&access_token=token&expires_in=3600&scope=https://www.googleapis.com/auth/drive.file');
+  await page.goto('/?x=1#state=abc&access_token=their-token&expires_in=3600&scope=https://www.googleapis.com/auth/drive.file');
   await expect(storyBox(page)).toHaveValue('Private words.'); // back at the story, not some other screen
   await storyBox(page).fill('Private words, and more.');
   await expect(savedLine(page)).toContainText('different account', { timeout: 10000 });
+  await sync(page); // even when told to save now
   expect(other.files.size).toBe(0);
+  expect(new Set(other.log)).toEqual(new Set(['GET about'])); // asked whose account it is, and nothing more
 });
 
 test('a document upload cut off halfway is never mistaken for an edit in Google Docs', async ({ browser }) => {

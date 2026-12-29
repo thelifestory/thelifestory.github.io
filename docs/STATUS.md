@@ -4,6 +4,13 @@ Last updated: 2026-12-29
 
 ## Now
 
+**Version 0.4.0 is built on this Mac, 2026-12-29, NOT uploaded.** Asked for by David.
+- Update button (`js/update.js`): when a new version has downloaded, the contents page offers "Update now". Never shown while writing, never reloads another window by itself. If ignored, the new version is used after the book is fully closed. It looks for a new version on opening, and on coming back to the book (at most every 10 minutes).
+- Dark mode: one button on the contents and reading pages and in the writing menu. Kept per device; Light mode goes back to the paper they had.
+- Cover designs: 15 instead of 3 (`js/cover.js`). Fixed: Corners (now called Leaves) did nothing on a cover with a drawing. Designs now show with a drawing too; ones along the bottom move the title to the top.
+- A device still on 0.3.0 shows an unknown design as plain; the saved choice itself is a name.
+- Not checked: a real iPhone or Windows laptop.
+
 **Version 0.3.0 is LIVE since 2026-12-29 (this replaces the 0.2.0 lines below).** Checked on the live site in Safari's and Chrome's engines: write, reload, read as pages, no errors. Asked for by David: nicer reading pages, spacing, letters, cover colors and drawing. Three research helpers looked at book typography, covers and drawing, and design skills and repos; nothing was installed or copied in.
 - Reading: separate sheets with a gap (`js/pages.js`), about 24 lines each, page numbers, page numbers in the contents, each story on its own sheet, the top bar stays and says "Page 2 of 5". Only the display is split; saved words are never touched. Printing uses whole paragraphs.
 - Writing: a slim gap between pages behind the words. It cannot be a true gap: the story stays one text box so typing, talking and undo stay safe.

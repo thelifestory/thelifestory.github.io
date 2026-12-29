@@ -88,13 +88,28 @@ const SIZES = 5;
 export function readSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem('fb-settings') || '{}');
-    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream', letters: stored.letters === 'plain' ? 'plain' : 'book' };
-  } catch { return { size: 2, paper: 'cream', letters: 'book' }; }
+    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream', letters: stored.letters === 'plain' ? 'plain' : 'book', light: stored.light === 'white' ? 'white' : 'cream' };
+  } catch { return { size: 2, paper: 'cream', letters: 'book', light: 'cream' }; }
 }
 export function applySettings(settings) {
   document.documentElement.dataset.size = String(settings.size);
   document.documentElement.dataset.paper = settings.paper;
   document.documentElement.dataset.letters = settings.letters;
   try { localStorage.setItem('fb-settings', JSON.stringify(settings)); } catch { /* cosmetic only */ }
+  window.dispatchEvent(new Event('fb-settings'));
+}
+// One tap between dark and light, going back to whichever light paper they had.
+export function darkButton(className = 'small') {
+  const label = () => say(readSettings().paper === 'night' ? 'lightMode' : 'darkMode');
+  const toggle = button(label(), () => {
+    const settings = readSettings();
+    if (settings.paper === 'night') settings.paper = settings.light;
+    else { settings.light = settings.paper; settings.paper = 'night'; }
+    applySettings(settings);
+  }, `dark-button ${className}`);
+  window.addEventListener('fb-settings', function change() {
+    if (toggle.isConnected) toggle.textContent = label(); else window.removeEventListener('fb-settings', change);
+  });
+  return toggle;
 }
 export const MAX_SIZE = SIZES;

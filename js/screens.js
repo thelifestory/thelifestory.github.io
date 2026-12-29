@@ -2,7 +2,7 @@
 // The words come from words.js; the rules come from book.js.
 
 import { WORDS, say, detectDevice, detectSystem, hasHelper } from './words.js';
-import { h, button, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE, whereLine, ownTap } from './ui.js';
+import { h, button, darkButton, openSheet, ask, tell, when, day, readSettings, applySettings, MAX_SIZE, whereLine, ownTap } from './ui.js';
 import { CHAPTERS, FIRST_QUESTION, findQuestion } from './questions.js';
 import {
   APP_VERSION, getBook, createBook, saveBook, listChapters, addChapter, renameChapter, moveChapter, removeChapter,
@@ -12,7 +12,7 @@ import {
 import { getMeta, setMeta } from './store.js';
 import { fromHtml, bringIn, saveCopy } from './bookfile.js';
 import { cloud, isSetUp } from './cloud.js';
-import { COVERS, DESIGNS, INKS, DRAW_W, DRAW_H, coverOf, inkOnCover, inkOnPaper, strokeShape, strokeWidth, designShapes, designFor } from './cover.js';
+import { COVERS, DESIGNS, INKS, DRAW_W, DRAW_H, coverOf, inkOnCover, inkOnPaper, strokeShape, strokeWidth, designShapes, titleAtTop } from './cover.js';
 import { paragraphsOf, planPages, lineOffset } from './pages.js';
 import { updateMessage } from './update.js';
 import { driveSection, helperSection, bringBackFromDrive } from './drivescreens.js';
@@ -41,8 +41,8 @@ function strokePath(stroke, cover) {
   return path;
 }
 
-function designElement(design) {
-  const shapes = designShapes(design);
+function designElement(book) {
+  const shapes = designShapes(book);
   if (!shapes.length) return null;
   return coverSvg('cover-design', ...shapes.map(({ d, width, transform }) => {
     const path = document.createElementNS(SVG, 'path');
@@ -58,8 +58,8 @@ const copyStrokes = (drawing) => (drawing?.strokes || []).map((s) => ({ ...s, po
 
 function coverView(book) {
   const hasDrawing = Boolean(book.drawing?.strokes?.length);
-  return h('div', { class: 'cover', 'data-cover': book.cover || 'forest' },
-    designElement(designFor(book)),
+  return h('div', { class: `cover${titleAtTop(book) ? ' title-at-top' : ''}`, 'data-cover': book.cover || 'forest' },
+    designElement(book),
     hasDrawing ? drawingElement(book.drawing, book.cover) : null,
     h('div', { class: 'cover-words' },
       h('p', { class: 'cover-title', dir: 'auto' }, book.title || say('defaultTitle')),
@@ -173,7 +173,7 @@ export async function coverScreen({ fresh = false }, app) {
     draft.cover, (cover) => { draft.cover = cover; redraw(); redrawDesigns(); });
   const designs = h('div', {});
   const redrawDesigns = () => designs.replaceChildren(choices('cover-designs', say('coverDesign'), 'design',
-    DESIGNS.map((design) => ({ value: design, text: WORDS.designs[design], sample: h('span', { class: 'cloth-sample', 'data-cover': draft.cover }, designElement(design)) })),
+    DESIGNS.map((design) => ({ value: design, text: WORDS.designs[design], sample: h('span', { class: 'cloth-sample', 'data-cover': draft.cover }, designElement({ coverDesign: design })) })),
     draft.coverDesign || 'plain', (design) => { draft.coverDesign = design; redraw(); }));
   redrawDesigns();
 
@@ -387,7 +387,7 @@ export async function contentsScreen(_params, app) {
   return {
     place: { name: 'contents', params: {} },
     screen: h('main', { class: 'screen contents' },
-      whereLine(book.title, say('contents')),
+      h('div', { class: 'contents-top' }, whereLine(book.title, say('contents')), darkButton()),
       notice,
       updateMessage(),
       h('article', { class: 'paper page' },
@@ -598,7 +598,7 @@ export async function readScreen({ print = false, only = null }, app) {
     place: print ? undefined : { name: 'read', params: {} },
     screen: h('main', { class: 'screen read' },
       h('header', { class: 'bar no-print' }, button(say('contents'), () => app.go('contents')), h('span', { class: 'bar-gap' }),
-        button(say('textSize'), () => app.sheets.textSize()),
+        darkButton(), button(say('textSize'), () => app.sheets.textSize()),
         whereLine(book?.title || say('defaultTitle'), whereNow)),
       h('div', { class: 'book-cover-page' }, coverView(book)),
       shown.length ? bookArea : nothing),
@@ -831,7 +831,7 @@ export function makeSheets(app) {
         change(0);
         const papers = choices('papers', say('paper'), 'paper',
           Object.keys(WORDS.papers).map((value) => ({ value, text: WORDS.papers[value], sample: h('span', { class: `paper-sample paper-${value}` }, 'Aa') })),
-          settings.paper, (value) => { settings.paper = value; applySettings(settings); });
+          settings.paper, (value) => { settings.paper = value; if (value !== 'night') settings.light = value; applySettings(settings); });
         const letters = choices('letters', say('letters'), 'letters',
           Object.keys(WORDS.letterKinds).map((value) => ({ value, text: WORDS.letterKinds[value], sample: h('span', { class: `letter-sample letters-${value}` }, 'Aa') })),
           settings.letters, (value) => { settings.letters = value; applySettings(settings); window.dispatchEvent(new Event('resize')); });
@@ -845,6 +845,7 @@ export function makeSheets(app) {
     storyMore(id, { flush }) {
       openSheet(say('more'), (close) => h('div', { class: 'stack' },
         button(say('howToTalk'), () => { close(); talkSheet(); }),
+        darkButton(''),
         button(say('textSize'), () => { close(); this.textSize(); }),
         button(say('earlierVersions'), async () => { close(); await flush(); app.go('versions', { id }); }),
         app.readOnly ? null : button(say('moveStory'), () => { close(); this.moveStory(id, flush); }),

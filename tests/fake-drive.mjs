@@ -104,7 +104,9 @@ export class FakeDrive {
       const request = route.request();
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'Location' };
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-      const result = this.answer(request.method(), new URL(request.url()), request.postDataBuffer()?.toString('utf8') || '', request.headers());
+      // Like Google, the permission decides whose Drive answers, not the moment of asking.
+      const whose = this.others?.[(request.headers().authorization || '').replace('Bearer ', '')] || this;
+      const result = whose.answer(request.method(), new URL(request.url()), request.postDataBuffer()?.toString('utf8') || '', request.headers());
       if (result === 'offline' || result.offline) return route.abort('internetdisconnected');
       if (this.slow?.(request)) await new Promise((r) => setTimeout(r, 1500));
       return route.fulfill({ status: result.status, headers: { ...cors, ...(result.location ? { Location: result.location } : {}) }, contentType: 'application/json; charset=utf-8', body: result.body });

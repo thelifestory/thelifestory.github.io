@@ -558,3 +558,44 @@ test('updating in one window never reloads another', async ({ browser }) => {
     await expect(writer.getByRole('button', { name: 'Update now' })).toBeHidden();
   } finally { await context.close(); site.close(); }
 });
+
+test('every design shows on the cover, with a drawing and without', async ({ page }) => {
+  await startBook(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  for (const drawn of [false, true]) {
+    if (drawn) {
+      await page.evaluate(async () => {
+        await (await import('/js/book.js')).saveBook({ drawing: { width: 300, height: 400, strokes: [{ width: 4, points: [[90, 120], [160, 180]] }] } });
+      });
+    }
+    await page.reload();
+    await page.locator('.title-button').click();
+    const designs = await page.locator('.cover-designs').getByRole('radio').all();
+    expect(designs.length).toBeGreaterThanOrEqual(12);
+    const looks = new Set();
+    for (const [index, design] of designs.entries()) {
+      await design.check();
+      const art = page.locator('.cover-preview .cover-design');
+      if (index === 0) { await expect(art).toHaveCount(0); continue; }
+      const paths = await art.locator('path').evaluateAll((all) => all.map((p) => p.getAttribute('d') + p.getAttribute('transform')));
+      expect(paths.join()).not.toMatch(/NaN|undefined/);
+      looks.add(paths.join());
+    }
+    expect(looks.size).toBe(designs.length - 1);
+    await page.getByRole('button', { name: 'Contents' }).or(page.getByRole('button', { name: 'Keep this cover' })).or(page.locator('.btn.main.big')).first().click();
+    await expect(page.getByRole('button', { name: 'Read my book' })).toBeVisible();
+  }
+});
+
+test('dark mode is one tap, is remembered, and goes back to the same light paper', async ({ page }) => {
+  await startBook(page);
+  await page.evaluate(async () => { const ui = await import('/js/ui.js'); ui.applySettings({ ...ui.readSettings(), paper: 'white' }); });
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-paper', 'night');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-paper', 'night');
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-paper', 'white');
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+});
