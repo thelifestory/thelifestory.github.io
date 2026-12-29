@@ -6,7 +6,7 @@
 // used the next time the book is opened, or when someone presses Update now
 // (js/update.js). Nothing reloads while someone is writing.
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const CACHE = `family-book-${VERSION}`;
 const FILES = [
   './', 'index.html', 'rescue.html', 'app.webmanifest',

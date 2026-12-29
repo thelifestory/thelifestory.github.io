@@ -5,7 +5,7 @@
 import { transact, done, getMeta, setMeta, getAll } from './store.js';
 import { CHAPTERS } from './questions.js';
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -71,12 +71,13 @@ export function getBook() {
   return getMeta('book');
 }
 
-export async function createBook({ title, author, cover, gift }) {
+export async function createBook({ title, author, cover, coverDesign, gift }) {
   const book = {
     id: newId(),
     title: (title || '').trim() || 'My Story',
     author: (author || '').trim(),
     cover: cover || 'forest',
+    coverDesign: coverDesign || 'plain',
     drawing: null,
     dedication: gift?.note || '',
     helperName: gift?.name || '',

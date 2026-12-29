@@ -562,6 +562,7 @@ test('updating in one window never reloads another', async ({ browser }) => {
 test('every design shows on the cover, with a drawing and without', async ({ page }) => {
   await startBook(page);
   await page.getByRole('button', { name: 'Contents' }).click();
+  await expect(page.locator('.title-button')).toBeVisible();
   for (const drawn of [false, true]) {
     if (drawn) {
       await page.evaluate(async () => {
@@ -570,6 +571,7 @@ test('every design shows on the cover, with a drawing and without', async ({ pag
     }
     await page.reload();
     await page.locator('.title-button').click();
+    await expect(page.locator('.cover-designs').getByRole('radio').first()).toBeAttached();
     const designs = await page.locator('.cover-designs').getByRole('radio').all();
     expect(designs.length).toBeGreaterThanOrEqual(12);
     const looks = new Set();
@@ -632,4 +634,26 @@ test('the drawing page shows the design and the words exactly where the finished
     expect(await page.locator('.cover-preview .cover-design path').count()).toBe(shapes);
     await page.getByRole('button', { name: 'Done' }).click();
   }
+});
+
+test('the design picked while starting a new book is kept when drawing first', async ({ page }) => {
+  await skipInstall(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start my book' }).click();
+  await page.getByRole('radio', { name: 'Plum' }).check();
+  await page.getByRole('radio', { name: 'Sunrise' }).check();
+  await page.getByRole('button', { name: 'Draw on the cover' }).click();
+  await expect(page.locator('.drawing-cover .cover-design')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('radio', { name: 'Sunrise' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Plum' })).toBeChecked();
+});
+
+test('the design picked for a new book is kept without drawing', async ({ page }) => {
+  await skipInstall(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start my book' }).click();
+  await page.getByRole('radio', { name: 'Hills' }).check();
+  await page.getByRole('button', { name: 'Open my book' }).click();
+  await expect.poll(() => page.evaluate(async () => (await (await import('/js/store.js')).getMeta('book'))?.coverDesign)).toBe('hills');
 });

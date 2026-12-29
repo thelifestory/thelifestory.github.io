@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Now
 
-**Version 0.4.0 is built on this Mac, 2026-12-29, NOT uploaded.** Asked for by David.
+**Version 0.4.1 is LIVE since 2026-12-29.** 0.4.0 went up first; 0.4.1 fixes new books dropping the design picked on the first page.
 - Update button (`js/update.js`): when a new version has downloaded, the contents page offers "Update now". Never shown while writing, never reloads another window by itself. If ignored, the new version is used after the book is fully closed. It looks for a new version on opening, and on coming back to the book (at most every 10 minutes).
 - Dark mode: one button on the contents and reading pages and in the writing menu. Kept per device; Light mode goes back to the paper they had.
 - Cover designs: 15 instead of 3 (`js/cover.js`). Fixed: Corners (now called Leaves) did nothing on a cover with a drawing. Designs now show with a drawing too; ones along the bottom move the title to the top.
