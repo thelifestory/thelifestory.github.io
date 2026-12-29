@@ -14,6 +14,7 @@ import { fromHtml, bringIn, saveCopy } from './bookfile.js';
 import { cloud, isSetUp } from './cloud.js';
 import { COVERS, DESIGNS, INKS, DRAW_W, DRAW_H, coverOf, inkOnCover, inkOnPaper, strokeShape, strokeWidth, designShapes, designFor } from './cover.js';
 import { paragraphsOf, planPages, lineOffset } from './pages.js';
+import { updateMessage } from './update.js';
 import { driveSection, helperSection, bringBackFromDrive } from './drivescreens.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -388,6 +389,7 @@ export async function contentsScreen(_params, app) {
     screen: h('main', { class: 'screen contents' },
       whereLine(book.title, say('contents')),
       notice,
+      updateMessage(),
       h('article', { class: 'paper page' },
         h('button', { type: 'button', class: 'title-button', onclick: () => app.go('cover', {}), 'aria-label': say('changeCover') },
           h('span', { class: 'book-title', dir: 'auto' }, book.title),

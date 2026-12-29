@@ -3,15 +3,16 @@
 // those live in IndexedDB, which this file does not use.
 //
 // To release a new version: change VERSION. The new copy downloads quietly and is
-// used the next time the book is opened. Nothing reloads while someone is writing.
+// used the next time the book is opened, or when someone presses Update now
+// (js/update.js). Nothing reloads while someone is writing.
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const CACHE = `family-book-${VERSION}`;
 const FILES = [
   './', 'index.html', 'rescue.html', 'app.webmanifest',
   'css/book.css', 'css/print.css', 'css/rescue.css',
   'js/app.js', 'js/book.js', 'js/bookfile.js', 'js/cloud.js', 'js/config.js', 'js/cover.js', 'js/drive.js', 'js/drivescreens.js', 'js/google.js', 'js/install.js', 'js/keep.js', 'js/manifest.js', 'js/pages.js', 'js/questions.js', 'js/rescue.js',
-  'js/screens.js', 'js/store.js', 'js/ui.js', 'js/watchdog.js', 'js/words.js', 'js/write.js',
+  'js/screens.js', 'js/store.js', 'js/ui.js', 'js/update.js', 'js/watchdog.js', 'js/words.js', 'js/write.js',
   'fonts/Literata.ttf', 'fonts/Literata-Italic.ttf',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png',
 ];
@@ -20,6 +21,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
   // No skipWaiting: an open book keeps the version it started with.
 });
+
+self.addEventListener('message', (event) => { if (event.data === 'use-this-version') self.skipWaiting(); });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {

@@ -6,6 +6,7 @@ import { getMeta, setMeta } from './store.js';
 import { getBook, recoverDraft } from './book.js';
 import { writeScreen } from './write.js';
 import { startCloud, nudge, renewed } from './cloud.js';
+import { startUpdates } from './update.js';
 import { comeBack } from './google.js';
 import { connectScreen, helperScreen, daysScreen } from './drivescreens.js';
 import { installScreen, isInstalled, browserAllowed } from './install.js';
@@ -160,7 +161,7 @@ async function start() {
 // On this computer's test address it is off unless asked for, so that edits show up at once.
 const wantOffline = location.protocol === 'https:' || (location.hostname === 'localhost' && localStorage.getItem('fb-offline-test') === '1');
 if ('serviceWorker' in navigator && wantOffline) {
-  navigator.serviceWorker?.register('sw.js').catch((error) => console.error('Offline copy could not be set up', error));
+  startUpdates().catch((error) => console.error('Offline copy could not be set up', error));
 }
 
 start().catch((error) => {

@@ -468,3 +468,93 @@ test('the cover colors in the styles and in the saved copy are the same', async 
   });
   expect(wrong).toEqual([]);
 });
+
+// ---------- version 0.4.0: updating with one tap ----------
+
+// The real files, from an address of their own, so a new version can be put out during the test.
+async function release() {
+  const { createServer } = await import('node:http');
+  const { readFile } = await import('node:fs/promises');
+  const site = { version: '9.0.0' };
+  const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json', ttf: 'font/ttf', png: 'image/png' };
+  const server = createServer(async (request, response) => {
+    let path = new URL(request.url, 'http://localhost').pathname.slice(1) || 'index.html';
+    try {
+      let body = await readFile(new URL(`../${path}`, import.meta.url));
+      if (path === 'sw.js') body = String(body).replace(/const VERSION = '[^']*'/, `const VERSION = '${site.version}'`);
+      if (path === 'js/book.js') body = String(body).replace(/APP_VERSION = '[^']*'/, `APP_VERSION = '${site.version}'`);
+      response.writeHead(200, { 'Content-Type': types[path.split('.').pop()] || 'text/plain', 'Cache-Control': 'no-store' });
+      response.end(body);
+    } catch { response.writeHead(404); response.end(); }
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  site.address = `http://localhost:${server.address().port}/`;
+  site.close = () => { server.closeAllConnections(); server.close(); };
+  return site;
+}
+const versionOf = (page) => page.evaluate(async () => (await import('/js/book.js')).APP_VERSION);
+const lookForUpdate = (page) => page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+
+test('a new version is offered on the contents page only, and one tap switches with every word kept', async ({ browser }) => {
+  const site = await release();
+  const context = await browser.newContext({ baseURL: site.address });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => localStorage.setItem('fb-offline-test', '1'));
+    await startBook(page);
+    await page.unrouteAll();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await storyBox(page).fill('Before the update.');
+    await waitSaved(page);
+    await page.getByRole('button', { name: 'Contents' }).click();
+    await expect(page.getByRole('button', { name: 'Read my book' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Update now' })).toBeHidden(); // the first copy is not an update
+
+    await page.getByRole('button', { name: /^Continue/ }).click();
+    site.version = '9.1.0';
+    await lookForUpdate(page);
+    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).waiting));
+    await storyBox(page).fill('Before the update. Typed just before it.');
+    await expect(page.getByRole('button', { name: 'Update now' })).toHaveCount(0); // never while writing
+    expect(await versionOf(page)).toBe('9.0.0');
+
+    await page.getByRole('button', { name: 'Contents' }).click(); // at once, without waiting for the save
+    await page.getByRole('button', { name: 'Update now' }).click();
+    await expect.poll(() => versionOf(page).catch(() => ''), { timeout: 15000 }).toBe('9.1.0');
+    await expect(page.getByRole('button', { name: 'Read my book' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Update now' })).toBeHidden();
+    await page.getByRole('button', { name: /^Continue/ }).click();
+    await expect(storyBox(page)).toHaveValue('Before the update. Typed just before it.');
+  } finally { await context.close(); site.close(); }
+});
+
+test('updating in one window never reloads another', async ({ browser }) => {
+  const site = await release();
+  const context = await browser.newContext({ baseURL: site.address });
+  try {
+    const writer = await context.newPage();
+    await writer.addInitScript(() => localStorage.setItem('fb-offline-test', '1'));
+    await startBook(writer);
+    await writer.unrouteAll();
+    await writer.evaluate(() => navigator.serviceWorker.ready);
+    await writer.reload();
+    await writer.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const other = await context.newPage();
+    await other.goto('/');
+    await other.getByRole('button', { name: 'Contents' }).click();
+    await writer.evaluate(() => { window.sameWindow = true; });
+    site.version = '9.1.0';
+    await lookForUpdate(other);
+    await other.getByRole('button', { name: 'Update now' }).click();
+    await expect.poll(() => versionOf(other).catch(() => ''), { timeout: 15000 }).toBe('9.1.0');
+    await storyBox(writer).fill('Still writing here.');
+    await waitSaved(writer);
+    expect(await writer.evaluate(() => window.sameWindow)).toBe(true);
+    await writer.getByRole('button', { name: 'Contents' }).click();
+    await writer.getByRole('button', { name: 'Update now' }).click();
+    await expect.poll(() => writer.evaluate(() => window.sameWindow === undefined).catch(() => false)).toBe(true);
+    await expect(writer.getByRole('button', { name: 'Update now' })).toBeHidden();
+  } finally { await context.close(); site.close(); }
+});
