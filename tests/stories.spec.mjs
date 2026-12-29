@@ -336,7 +336,7 @@ test('a long story shows page numbers, and the top line says where you are', asy
   await startBook(page);
   await storyBox(page).fill(LONG.repeat(6));
   await waitSaved(page);
-  await expect(page.getByText('Page 2', { exact: true })).toBeAttached();
+  await expect(page.locator('.page-mark').first()).toBeAttached();
   await expect(page.getByLabel('Where you are in the book')).toContainText('Early years');
   await expect(page.getByLabel('Where you are in the book')).toContainText('Story 1 of 1');
   await expect(page.getByLabel('Where you are in the book')).toContainText(/Page \d+ of \d+/);
@@ -350,4 +350,121 @@ test('a story replaced by a different one of the same length: the old words are 
   await storyBox(page).fill(other);
   await expect(page.getByText('A lot of this story was just removed.')).toBeVisible();
   expect((await stored(page)).versions.some((v) => v.text === LONG)).toBe(true);
+});
+
+// ---------- version 0.3.0: reading pages, covers and drawing ----------
+
+const readBook = async (page) => {
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.getByRole('button', { name: 'Read my book' }).click();
+  await expect(page.locator('.leaf').first()).toBeVisible();
+};
+const wordsOnPages = (page) => page.locator('.leaf .words').evaluateAll((all) => all.map((p) => p.textContent).join(''));
+
+test('a long story is read as separate pages with a gap, and no word is lost or changed', async ({ page }) => {
+  // One enormous paragraph, as talking makes; then short ones, other scripts and emoji.
+  const story = `${Array.from({ length: 700 }, (_, i) => `word${i}`).join(' ')}\n\n${LONG}\n${'这是一个很长的故事，'.repeat(90)}\n${'👵🏽📖 '.repeat(260)}\n${'مرحبا بالعالم '.repeat(120)}`;
+  await startBook(page);
+  await storyBox(page).fill(story);
+  await waitSaved(page);
+  await readBook(page);
+  for (const size of [2, 5, 1]) {
+    await page.evaluate(async (n) => {
+      const ui = await import('/js/ui.js');
+      ui.applySettings({ ...ui.readSettings(), size: n });
+      window.dispatchEvent(new Event('resize'));
+    }, size);
+    await expect(page.locator('html')).toHaveAttribute('data-size', String(size));
+    expect(await wordsOnPages(page)).toBe(story.split('\n').filter((line) => line.trim()).join(''));
+    const boxes = await page.locator('.leaf').evaluateAll((all) => all.map((leaf) => { const b = leaf.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, over: leaf.scrollWidth - leaf.clientWidth, lines: b.height / parseFloat(getComputedStyle(leaf).lineHeight) }; }));
+    expect(boxes.length).toBeGreaterThan(4);
+    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].bottom).toBeGreaterThanOrEqual(16);
+    for (const box of boxes) { expect(box.over).toBeLessThanOrEqual(0); expect(box.lines).toBeLessThan(42); }
+  }
+  const numbers = await page.locator('.page-number').allTextContents();
+  expect(numbers).toEqual(numbers.map((_, i) => String(i + 1)));
+  expect((await stored(page)).stories[0].text).toBe(story); // reading never touches the saved words
+});
+
+test('each story starts its own page, and the contents page leads to it', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill('The first one.');
+  await waitSaved(page);
+  await page.getByRole('button', { name: 'Add a new story' }).click();
+  await page.getByRole('button', { name: 'Write without a question' }).click();
+  await page.getByLabel('Title of this story').fill('The boat');
+  await storyBox(page).fill('One.\n\n\n\nTwo, after a long pause.');
+  await waitSaved(page);
+  await readBook(page);
+  await expect(page.locator('.page-number')).toHaveText(['1', '2']);
+  await expect(page.locator('.words.pause')).toHaveText(['Two, after a long pause.']);
+  await page.getByRole('link', { name: /The boat/ }).click();
+  await expect(page.getByRole('heading', { name: 'The boat' })).toBeInViewport();
+  await expect(page.locator('.where')).toContainText('of 2');
+});
+
+test('printing uses whole paragraphs, not the screen\'s pages', async ({ page }) => {
+  await startBook(page);
+  await storyBox(page).fill(LONG.repeat(6));
+  await waitSaved(page);
+  await readBook(page);
+  expect(await page.locator('.leaf .words').count()).toBeGreaterThan(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect(page.locator('.leaf .words')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  expect(await page.locator('.leaf .words').count()).toBeGreaterThan(1);
+});
+
+test('cover color, design and drawing inks are kept, also in the saved copy', async ({ page }) => {
+  await startBook(page);
+  await page.evaluate(async () => {
+    const { saveBook } = await import('/js/book.js');
+    await saveBook({ drawing: { width: 300, height: 400, strokes: [{ width: 4, points: [[10, 10], [60, 60]] }] } }); // drawn before inks existed
+  });
+  await page.getByRole('button', { name: 'Contents' }).click();
+  await page.locator('.title-button').click();
+  await page.getByRole('radio', { name: 'Linen' }).check();
+  await page.getByRole('radio', { name: 'Border' }).check();
+  await page.getByRole('button', { name: 'Draw on the cover' }).click();
+  await page.getByRole('radio', { name: 'Rose' }).check();
+  await page.getByRole('radio', { name: 'Thick' }).check();
+  const box = await page.locator('.drawing-surface').boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 140, box.y + 120, { steps: 8 });
+  // A palm lands while the finger is drawing: it must neither draw nor end the line.
+  await page.locator('.drawing-surface').evaluate((svg) => {
+    for (const type of ['pointerdown', 'pointermove', 'pointerup']) svg.dispatchEvent(new PointerEvent(type, { pointerId: 99, clientX: 5, clientY: 5, bubbles: true, pointerType: 'touch' }));
+  });
+  await page.mouse.move(box.x + 160, box.y + 90, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.reload();
+  const book = await page.evaluate(async () => (await import('/js/store.js')).getMeta('book'));
+  expect(book).toMatchObject({ cover: 'linen', coverDesign: 'border' });
+  expect(book.drawing.strokes.map((s) => [s.ink, s.width])).toEqual([[undefined, 4], ['rose', 8]]);
+  expect(book.drawing.strokes[1].points.length).toBeGreaterThan(8);
+  const file = await wholeBookFile(page);
+  for (const part of ['#D8C9A8', 'stroke="#6E5010"', 'stroke="#96304A"', 'M30 18H282V382H30Z']) expect(file).toContain(part);
+});
+
+test('the cover colors in the styles and in the saved copy are the same', async ({ page }) => {
+  await skipInstall(page);
+  await page.goto('/');
+  const wrong = await page.evaluate(async () => {
+    const { COVERS } = await import('/js/cover.js');
+    return Object.entries(COVERS).filter(([name, { cloth, title }]) => {
+      const box = document.createElement('div');
+      box.className = 'cover';
+      box.dataset.cover = name;
+      document.body.append(box);
+      const probe = document.createElement('div');
+      probe.style.backgroundColor = cloth;
+      probe.style.color = title;
+      document.body.append(probe);
+      const [a, b] = [getComputedStyle(box), getComputedStyle(probe)];
+      return a.backgroundColor !== b.backgroundColor || a.color !== b.color;
+    }).map(([name]) => name);
+  });
+  expect(wrong).toEqual([]);
 });

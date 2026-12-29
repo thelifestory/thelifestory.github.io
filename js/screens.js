@@ -12,42 +12,68 @@ import {
 import { getMeta, setMeta } from './store.js';
 import { fromHtml, bringIn, saveCopy } from './bookfile.js';
 import { cloud, isSetUp } from './cloud.js';
+import { COVERS, DESIGNS, INKS, DRAW_W, DRAW_H, coverOf, inkOnCover, inkOnPaper, strokeShape, strokeWidth, designShapes, designFor } from './cover.js';
+import { paragraphsOf, planPages, lineOffset } from './pages.js';
 import { driveSection, helperSection, bringBackFromDrive } from './drivescreens.js';
 
-const COVER_NAMES = ['forest', 'wine', 'midnight', 'charcoal'];
 const SVG = 'http://www.w3.org/2000/svg';
-const DRAW_W = 300;
-const DRAW_H = 400;
 
 // ---------- small shared pieces ----------
 
-function drawingElement(drawing) {
+function coverSvg(className, ...shapes) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', `0 0 ${DRAW_W} ${DRAW_H}`);
-  svg.setAttribute('class', 'cover-drawing');
+  svg.setAttribute('class', className);
   svg.setAttribute('aria-hidden', 'true');
-  for (const stroke of drawing?.strokes || []) svg.append(strokePath(stroke));
+  svg.append(...shapes);
   return svg;
 }
 
-function strokePath(stroke) {
+const drawingElement = (drawing, cover) => coverSvg('cover-drawing', ...(drawing?.strokes || []).map((stroke) => strokePath(stroke, cover)));
+
+function strokePath(stroke, cover) {
   const path = document.createElementNS(SVG, 'path');
-  const points = (stroke.points || []).map((p) => [Number(p[0]) || 0, Number(p[1]) || 0]);
-  let d = points.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ');
-  if (points.length === 1) d += ' l0.01 0';
-  path.setAttribute('d', d);
-  path.setAttribute('stroke-width', String(Number(stroke.width) || 4));
+  path.setAttribute('d', strokeShape(stroke));
+  path.setAttribute('stroke-width', String(strokeWidth(stroke)));
+  path.setAttribute('stroke', inkOnCover(stroke.ink, cover));
+  path.style.setProperty('--on-paper', inkOnPaper(stroke.ink)); // print.css prints covers on white
   return path;
 }
+
+function designElement(design) {
+  const shapes = designShapes(design);
+  if (!shapes.length) return null;
+  return coverSvg('cover-design', ...shapes.map(({ d, width, transform }) => {
+    const path = document.createElementNS(SVG, 'path');
+    path.setAttribute('d', d);
+    if (transform) path.setAttribute('transform', transform);
+    if (width) path.setAttribute('stroke-width', String(width));
+    else path.setAttribute('class', 'filled');
+    return path;
+  }));
+}
+
+const copyStrokes = (drawing) => (drawing?.strokes || []).map((s) => ({ ...s, points: s.points.map((p) => [...p]) }));
 
 function coverView(book) {
   const hasDrawing = Boolean(book.drawing?.strokes?.length);
   return h('div', { class: 'cover', 'data-cover': book.cover || 'forest' },
-    hasDrawing ? drawingElement(book.drawing) : null,
+    designElement(designFor(book)),
+    hasDrawing ? drawingElement(book.drawing, book.cover) : null,
     h('div', { class: 'cover-words' },
       h('p', { class: 'cover-title', dir: 'auto' }, book.title || say('defaultTitle')),
       h('span', { class: 'cover-rule', 'aria-hidden': 'true' }),
       book.author ? h('p', { class: 'cover-author', dir: 'auto' }, book.author) : null));
+}
+
+// A row of things to choose one of: each shows what it is and says its name.
+function choices(className, label, name, options, chosen, onChoose) {
+  return h('div', { class: `choices ${className}`, role: 'radiogroup', 'aria-label': label },
+    options.map(({ value, text, sample }) => {
+      const input = h('input', { type: 'radio', name, id: `${name}-${value}`, value: String(value), checked: value === chosen });
+      input.addEventListener('change', () => onChoose(value));
+      return h('label', { class: 'choice', for: `${name}-${value}` }, input, sample, h('span', { class: 'choice-name' }, text));
+    }));
 }
 
 function topBar(app, ...right) {
@@ -141,15 +167,17 @@ export async function coverScreen({ fresh = false }, app) {
   name.addEventListener('input', () => { draft.author = name.value; redraw(); });
   title.addEventListener('input', () => { draft.title = title.value; redraw(); });
 
-  const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': say('coverColour') },
-    COVER_NAMES.map((cover) => {
-      const input = h('input', { type: 'radio', name: 'cover', id: `cover-${cover}`, value: cover, checked: draft.cover === cover });
-      input.addEventListener('change', () => { draft.cover = cover; redraw(); });
-      return h('label', { class: 'swatch', for: `cover-${cover}`, 'data-cover': cover }, input, h('span', {}, WORDS.covers[cover]));
-    }));
+  const colours = choices('cover-colours', say('coverColour'), 'cover',
+    Object.keys(COVERS).map((cover) => ({ value: cover, text: WORDS.covers[cover], sample: h('span', { class: 'cloth-sample', 'data-cover': cover }) })),
+    draft.cover, (cover) => { draft.cover = cover; redraw(); redrawDesigns(); });
+  const designs = h('div', {});
+  const redrawDesigns = () => designs.replaceChildren(choices('cover-designs', say('coverDesign'), 'design',
+    DESIGNS.map((design) => ({ value: design, text: WORDS.designs[design], sample: h('span', { class: 'cloth-sample', 'data-cover': draft.cover }, designElement(design)) })),
+    draft.coverDesign || 'plain', (design) => { draft.coverDesign = design; redraw(); }));
+  redrawDesigns();
 
   async function keep() {
-    const details = { title: title.value.trim() || say('defaultTitle'), author: name.value.trim(), cover: draft.cover };
+    const details = { title: title.value.trim() || say('defaultTitle'), author: name.value.trim(), cover: draft.cover, coverDesign: draft.coverDesign || 'plain' };
     if (existing) await saveBook(details);
     else await createBook({ ...details, gift: app.gift });
   }
@@ -168,7 +196,8 @@ export async function coverScreen({ fresh = false }, app) {
         preview,
         h('label', { for: 'cover-name' }, say('coverName')), name,
         h('label', { for: 'cover-title' }, say('coverBookTitle')), title,
-        h('p', { class: 'label' }, say('coverColour')), swatches,
+        h('p', { class: 'label' }, say('coverColour')), colours,
+        h('p', { class: 'label' }, say('coverDesign')), designs,
         h('div', { class: 'stack' },
           button(say('drawOnCover'), async () => { await keep(); app.go('draw', { fresh }); }),
           fresh ? h('p', { class: 'soft' }, say('coverLater')) : null,
@@ -178,65 +207,79 @@ export async function coverScreen({ fresh = false }, app) {
 
 export async function drawScreen({ fresh = false }, app) {
   const book = await getBook();
-  const strokes = (book.drawing?.strokes || []).map((s) => ({ width: s.width, points: s.points.map((p) => [...p]) }));
+  const strokes = copyStrokes(book.drawing);
   const before = JSON.stringify(strokes);
   let width = 4;
+  let ink = 'gold';
   let active = null;
+  let pointer = null;
 
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', `0 0 ${DRAW_W} ${DRAW_H}`);
   svg.setAttribute('class', 'cover-drawing drawing-surface');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', say('drawTitle'));
-  const render = () => svg.replaceChildren(...strokes.map(strokePath));
+  const render = () => svg.replaceChildren(...strokes.map((stroke) => strokePath(stroke, book.cover)));
   render();
 
   const point = (event) => {
     const box = svg.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * DRAW_W;
     const y = ((event.clientY - box.top) / box.height) * DRAW_H;
-    return [Math.round(Math.min(DRAW_W, Math.max(0, x)) * 10) / 10, Math.round(Math.min(DRAW_H, Math.max(0, y)) * 10) / 10];
+    // A line may run a little way off the cover, as it would on a real one.
+    const keep = (value, size) => Math.round(Math.min(size + 30, Math.max(-30, value)) * 10) / 10;
+    return [keep(x, DRAW_W), keep(y, DRAW_H)];
   };
+  // One finger draws at a time: a resting palm or a second finger is ignored.
   svg.addEventListener('pointerdown', (event) => {
     event.preventDefault();
-    svg.setPointerCapture(event.pointerId);
-    active = { width, points: [point(event)] };
+    if (active || event.button > 0) return;
+    pointer = event.pointerId;
+    svg.setPointerCapture(pointer);
+    active = { width, ink, points: [point(event)] };
     strokes.push(active);
     render();
   });
   svg.addEventListener('pointermove', (event) => {
-    if (!active) return;
-    const next = point(event);
-    const last = active.points[active.points.length - 1];
-    if (Math.abs(next[0] - last[0]) + Math.abs(next[1] - last[1]) < 0.8) return;
-    active.points.push(next);
-    svg.lastChild.replaceWith(strokePath(active));
+    if (!active || event.pointerId !== pointer) return;
+    const between = event.getCoalescedEvents?.() || [];
+    for (const step of between.length ? between : [event]) {
+      const next = point(step);
+      const last = active.points[active.points.length - 1];
+      if (Math.abs(next[0] - last[0]) + Math.abs(next[1] - last[1]) >= 1.5) active.points.push(next);
+    }
+    svg.lastChild.replaceWith(strokePath(active, book.cover));
   });
-  const end = () => { if (active) { active = null; store(); } };
+  const end = (event) => { if (active && event.pointerId === pointer) { active = null; store(); } };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', end);
 
   // Every finished stroke is saved at once, like every word.
   let saving = Promise.resolve();
   function store() {
-    const drawing = { width: DRAW_W, height: DRAW_H, strokes: strokes.map((s) => ({ width: s.width, points: s.points })) };
+    const drawing = { width: DRAW_W, height: DRAW_H, strokes: copyStrokes({ strokes }) };
     saving = saving.then(() => saveBook({ drawing })).catch((error) => console.error(error));
     return saving;
   }
 
-  const pens = h('div', { class: 'row pens', role: 'radiogroup', 'aria-label': 'Pen' },
-    [[2, 'penThin'], [4, 'penMedium'], [8, 'penThick']].map(([w, label]) => {
-      const input = h('input', { type: 'radio', name: 'pen', id: `pen-${w}`, checked: w === width });
-      input.addEventListener('change', () => { width = w; });
-      return h('label', { class: 'pen', for: `pen-${w}` }, input, h('span', {}, say(label)));
-    }));
+  const pens = choices('pens', say('penSize'), 'pen',
+    [[2, 'penThin'], [4, 'penMedium'], [8, 'penThick']].map(([value, word]) => ({ value, text: say(word), sample: h('span', { class: `pen-sample pen-${value}` }) })),
+    width, (value) => { width = value; });
+  const inks = choices('inks', say('penColour'), 'ink',
+    Object.keys(INKS).map((value) => {
+      const sample = h('span', { class: 'ink-sample' });
+      sample.style.setProperty('--ink-colour', inkOnCover(value, book.cover));
+      return { value, text: value === 'chalk' && coverOf(book.cover).light ? say('chalkOnLight') : WORDS.inks[value], sample };
+    }), ink, (value) => { ink = value; });
 
   return {
     screen: h('main', { class: 'screen centre' },
-      h('article', { class: 'paper card' },
+      h('article', { class: 'paper card drawing-card' },
         h('h1', {}, say('drawTitle')),
         h('p', { class: 'soft' }, say('drawHint')),
         h('div', { class: 'cover drawing-cover', 'data-cover': book.cover }, svg),
+        h('div', { class: 'drawing-tools' },
+        inks,
         pens,
         h('div', { class: 'row' },
           button(say('undo'), () => { strokes.pop(); render(); store(); }),
@@ -252,21 +295,21 @@ export async function drawScreen({ fresh = false }, app) {
           })),
         book.earlierDrawings?.length ? h('div', { class: 'stack' }, button(say('earlierDrawings'), () => openSheet(say('earlierDrawings'), (close) => [
           h('div', { class: 'drawings' }, book.earlierDrawings.map((earlier) => h('div', {},
-            h('div', { class: 'cover', 'data-cover': book.cover }, drawingElement(earlier.drawing)),
+            h('div', { class: 'cover', 'data-cover': book.cover }, drawingElement(earlier.drawing, book.cover)),
             button(say('bringDrawingBack'), async () => {
               close();
               await saving;
               const current = await getBook();
               const kept = current.drawing?.strokes?.length ? [...current.earlierDrawings, { clearedAt: new Date().toISOString(), drawing: current.drawing }] : current.earlierDrawings;
               strokes.length = 0;
-              strokes.push(...earlier.drawing.strokes.map((s) => ({ width: s.width, points: s.points.map((p) => [...p]) })));
+              strokes.push(...copyStrokes(earlier.drawing));
               render();
               await saveBook({ earlierDrawings: kept });
               store();
             }, 'small')))),
           h('div', { class: 'row' }, button(say('close'), close, 'main')),
         ]))) : null,
-        h('div', { class: 'stack' }, button(say('done'), async () => { await saving; app.go('cover', { fresh }); }, 'main big')))),
+        h('div', { class: 'stack' }, button(say('done'), async () => { await saving; app.go('cover', { fresh }); }, 'main big'))))),
     async leave() {
       await saving;
       if (JSON.stringify(strokes) !== before) await store();
@@ -437,41 +480,149 @@ export async function readScreen({ print = false, only = null }, app) {
     .map((chapter) => ({ chapter, stories: written.filter((s) => s.chapterId === chapter.id) }))
     .filter((entry) => entry.stories.length);
 
-  const paragraphs = (text) => text.split('\n').map((line) =>
-    (line.trim() ? h('p', { dir: 'auto' }, line) : h('p', { class: 'gap', 'aria-hidden': 'true' }, '\u00a0')));
+  const paged = !print; // the printer makes its own pages
+  const leaf = (...inside) => h('section', { class: 'paper leaf' }, ...inside);
+  const bookArea = h('div', { class: 'book' });
+  const whereNow = h('span', { dir: 'auto' });
+  let places = []; // { leaf, chapter, number } for the line that says where you are
 
-  const body = shown.length ? [
-    h('section', { class: 'book-contents' },
-      h('h2', {}, say('contents')),
-      shown.map(({ chapter, stories: list }) => h('div', {},
-        h('p', { class: 'chapter-name', dir: 'auto' }, chapter.title),
-        h('ul', {}, list.map((story) => h('li', { dir: 'auto' }, h('a', { href: `#story-${story.id}`, onclick: (event) => {
-          event.preventDefault();
-          document.getElementById(`story-${story.id}`)?.scrollIntoView();
-        } }, storyLabel(story))))))))
-    ,
-    shown.map(({ chapter, stories: list }) => h('section', { class: 'book-chapter' },
-      h('h2', { dir: 'auto' }, chapter.title),
-      list.map((story) => h('article', { class: 'book-story', id: `story-${story.id}` },
-        story.title.trim() ? h('h3', { dir: 'auto' }, story.title) : null,
-        story.questionText ? h('p', { class: 'question', dir: 'auto' }, story.questionText) : null,
-        paragraphs(story.text),
-        h('p', { class: 'no-print' }, button(say('editStory'), () => app.go('write', { id: story.id }), 'small quiet')))))),
-  ] : [h('p', {}, say('nothingToRead')), h('div', { class: 'stack no-print' }, button(say('writeAStory'), () => app.go('questions')))];
+  function storyBlocks(chapter, story, opens) {
+    return [
+      opens ? h('h2', { dir: 'auto' }, chapter.title) : null,
+      story.title.trim() ? h('h3', { dir: 'auto' }, story.title) : null,
+      story.questionText ? h('p', { class: 'question', dir: 'auto' }, story.questionText) : null,
+      ...paragraphsOf(story.text).map(({ text, pause }) => h('p', { class: pause ? 'words pause' : 'words', dir: 'auto' }, text)),
+    ].filter(Boolean);
+  }
 
-  if (print && shown.length) setTimeout(() => window.print(), 400);
+  const editButton = (story) => h('p', { class: 'edit-story no-print' }, button(say('editStory'), () => app.go('write', { id: story.id }), 'small quiet'));
+
+  function layout(split) {
+    const list = shown.flatMap(({ chapter, stories: inChapter }) => inChapter.map((story, index) => {
+      const blocks = storyBlocks(chapter, story, index === 0);
+      const first = leaf(blocks);
+      first.id = `story-${story.id}`;
+      first.classList.toggle('opens-chapter', index === 0);
+      return { chapter, story, blocks, leaves: [first] };
+    }));
+    const contents = h('section', { class: 'paper leaf book-contents' }, h('h2', {}, say('contents')));
+    bookArea.replaceChildren(
+      book.dedication ? h('section', { class: 'paper leaf dedication' },
+        h('p', { class: 'dedication-note', dir: 'auto' }, book.dedication),
+        book.helperName ? h('p', { class: 'dedication-from', dir: 'auto' }, book.helperName) : null) : '',
+      contents, ...list.map((entry) => entry.leaves[0]));
+
+    if (split) {
+      // Measure everything first, then move things: much quicker on a long book.
+      for (const entry of list) {
+        const words = entry.blocks.find((block) => block.classList.contains('words'));
+        if (!words) continue;
+        const lineHeight = parseFloat(getComputedStyle(words).lineHeight);
+        const plan = planPages(entry.blocks.map((block) => {
+          const box = block.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, lines: block.classList.contains('words') ? Math.round(box.height / lineHeight) : 0 };
+        }), lineHeight);
+        entry.pages = plan.map((page) => page.map(({ block, from, to }) => {
+          const whole = entry.blocks[block];
+          const last = whole.classList.contains('words') ? Math.round(whole.getBoundingClientRect().height / lineHeight) : 0;
+          if (!last || (from === 0 && to === last)) return { whole };
+          return { whole, start: from ? lineOffset(whole, from, lineHeight) : 0, end: to === last ? undefined : lineOffset(whole, to, lineHeight) };
+        }));
+      }
+      for (const entry of list) {
+        if (!entry.pages) continue;
+        const pieces = entry.pages.map((page) => page.map(({ whole, start, end }) => {
+          if (start === undefined) return whole;
+          const piece = whole.cloneNode(false);
+          piece.textContent = whole.textContent.slice(start, end);
+          return piece;
+        }));
+        entry.leaves[0].replaceChildren(...pieces[0]);
+        for (const page of pieces.slice(1)) {
+          const next = leaf(page);
+          entry.leaves[entry.leaves.length - 1].after(next);
+          entry.leaves.push(next);
+        }
+      }
+    }
+
+    places = list.flatMap((entry) => entry.leaves.map((element) => ({ leaf: element, chapter: entry.chapter, entry })));
+    places.forEach((place, index) => {
+      place.number = index + 1;
+      if (split) place.leaf.append(h('p', { class: 'page-number' }, String(index + 1)));
+    });
+    for (const entry of list) {
+      const last = entry.leaves[entry.leaves.length - 1];
+      last.append(editButton(entry.story));
+      if (split) last.append(last.querySelector('.page-number'));
+    }
+    contents.append(...shown.map(({ chapter }) => h('div', {},
+      h('p', { class: 'chapter-name', dir: 'auto' }, chapter.title),
+      h('ul', {}, list.filter((entry) => entry.chapter === chapter).map((entry) => h('li', {}, h('a', { href: `#story-${entry.story.id}`, onclick: (event) => {
+        event.preventDefault();
+        entry.leaves[0].scrollIntoView();
+      } }, h('span', { dir: 'auto' }, storyLabel(entry.story)), split ? h('span', { class: 'contents-page', 'aria-label': say('pageMark', { n: places.find((p) => p.entry === entry).number }) }, String(places.find((p) => p.entry === entry).number)) : null)))))));
+    showPlace();
+  }
+
+  const pageInView = () => {
+    const line = window.innerHeight * 0.4;
+    return places.findLast?.((place) => place.leaf.getBoundingClientRect().top <= line) || null;
+  };
+  function showPlace() {
+    const place = pageInView();
+    whereNow.textContent = place ? `${place.chapter.title} \u203a ${say('wherePage', { n: place.number, of: places.length })}` : say('reading');
+  }
+
+  // A new text size or window shape means new pages; stay with the same story.
+  function layoutAgain(split = true) {
+    if (!bookArea.isConnected) return;
+    const place = pageInView();
+    const story = place?.entry.story.id;
+    const pagesIn = place ? place.entry.leaves.indexOf(place.leaf) / place.entry.leaves.length : 0;
+    layout(split);
+    const again = places.filter((p) => p.entry.story.id === story);
+    if (split && again.length) again[Math.floor(pagesIn * again.length)].leaf.scrollIntoView();
+  }
+  let shape = '';
+  const shapeNow = () => `${window.innerWidth} ${JSON.stringify(readSettings())}`;
+  const onResize = () => { if (paged && shapeNow() !== shape) { shape = shapeNow(); layoutAgain(); } };
+  const beforePrint = () => layoutAgain(false);
+  const afterPrint = () => { if (paged) layoutAgain(true); };
+
+  const nothing = h('article', { class: 'paper leaf' }, h('p', {}, say('nothingToRead')), h('div', { class: 'stack no-print' }, button(say('writeAStory'), () => app.go('questions'))));
 
   return {
     place: print ? undefined : { name: 'read', params: {} },
     screen: h('main', { class: 'screen read' },
-      h('div', { class: 'no-print' }, await top(app, say('reading'), button(say('textSize'), () => app.sheets.textSize()))),
+      h('header', { class: 'bar no-print' }, button(say('contents'), () => app.go('contents')), h('span', { class: 'bar-gap' }),
+        button(say('textSize'), () => app.sheets.textSize()),
+        whereLine(book?.title || say('defaultTitle'), whereNow)),
       h('div', { class: 'book-cover-page' }, coverView(book)),
-      h('article', { class: 'paper page book' },
-        book.dedication ? h('section', { class: 'dedication' },
-          h('p', { class: 'dedication-note', dir: 'auto' }, book.dedication),
-          book.helperName ? h('p', { class: 'dedication-from', dir: 'auto' }, book.helperName) : null) : null,
-        body)),
+      shown.length ? bookArea : nothing),
+    shown() {
+      if (!shown.length) return;
+      shape = shapeNow();
+      layout(paged);
+      window.addEventListener('scroll', showPlace, { passive: true });
+      window.addEventListener('resize', onResize);
+      window.addEventListener('beforeprint', beforePrint);
+      window.addEventListener('afterprint', afterPrint);
+      document.fonts?.ready.then(() => { if (paged && document.fonts.size) layoutAgainIfMoved(); });
+      if (print) setTimeout(() => window.print(), 400);
+    },
+    leave() {
+      window.removeEventListener('scroll', showPlace);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('beforeprint', beforePrint);
+      window.removeEventListener('afterprint', afterPrint);
+    },
   };
+
+  // The book's own letters can arrive just after the first layout.
+  function layoutAgainIfMoved() {
+    if (bookArea.isConnected && window.scrollY === 0) layout(true); else layoutAgain();
+  }
 }
 
 // ---------- share or print ----------
@@ -676,13 +827,15 @@ export function makeSheets(app) {
           window.dispatchEvent(new Event('resize'));
         }
         change(0);
-        const papers = h('div', { class: 'row', role: 'radiogroup', 'aria-label': say('paper') },
-          Object.keys(WORDS.papers).map((paper) => {
-            const input = h('input', { type: 'radio', name: 'paper', id: `paper-${paper}`, checked: settings.paper === paper });
-            input.addEventListener('change', () => { settings.paper = paper; applySettings(settings); });
-            return h('label', { class: 'pen', for: `paper-${paper}` }, input, h('span', {}, WORDS.papers[paper]));
-          }));
-        return [h('div', { class: 'row' }, smaller, bigger), sample, h('p', { class: 'label' }, say('paper')), papers,
+        const papers = choices('papers', say('paper'), 'paper',
+          Object.keys(WORDS.papers).map((value) => ({ value, text: WORDS.papers[value], sample: h('span', { class: `paper-sample paper-${value}` }, 'Aa') })),
+          settings.paper, (value) => { settings.paper = value; applySettings(settings); });
+        const letters = choices('letters', say('letters'), 'letters',
+          Object.keys(WORDS.letterKinds).map((value) => ({ value, text: WORDS.letterKinds[value], sample: h('span', { class: `letter-sample letters-${value}` }, 'Aa') })),
+          settings.letters, (value) => { settings.letters = value; applySettings(settings); window.dispatchEvent(new Event('resize')); });
+        return [h('div', { class: 'row' }, smaller, bigger), sample,
+          h('p', { class: 'label' }, say('letters')), letters,
+          h('p', { class: 'label' }, say('paper')), papers,
           h('div', { class: 'row' }, button(say('done'), close, 'main'))];
       });
     },

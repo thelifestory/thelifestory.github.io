@@ -64,6 +64,7 @@ async function show(name, params, { push = true, replace = false, scroll = 0 } =
   }
   root.replaceChildren(result.screen);
   current = result;
+  result.shown?.(); // for screens that must measure themselves on the page
   nudge(); // moves, renames and cover changes are saved to Drive too
   currentAt = { name, params };
   window.scrollTo(0, scroll);

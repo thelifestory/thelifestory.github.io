@@ -11,6 +11,7 @@ import {
 import { saveCopy } from './bookfile.js';
 import { describe, confirmed, nudge, onChange } from './cloud.js';
 import { settleClash } from './book.js';
+import { PAGE_LINES } from './pages.js';
 
 const SAVE_DELAY = 250;        // ms after the last change
 const CHECK_EVERY = 2000;      // ms: catches text put in without the usual events
@@ -90,9 +91,9 @@ export async function writeScreen({ id }, app) {
     notice.hidden = false;
   }
 
-  // The story is one text box, but it is shown as book pages: a thin rule and a
-  // page number every PAGE_LINES lines, and "Page 2 of 3" in the line above.
-  const PAGE_LINES = 24;
+  // The story is one text box, so that typing, talking and undo stay dependable.
+  // It is shown as book pages: a slim gap every PAGE_LINES lines, behind the words
+  // so it can never cover them, and "Page 2 of 3" in the line above.
   const marks = h('div', { class: 'page-marks', 'aria-hidden': 'true' });
   const pageCount = h('span', {});
   let pageHeight = 0;
@@ -105,7 +106,7 @@ export async function writeScreen({ id }, app) {
     pages = Math.max(1, Math.ceil((written - lineHeight / 2) / pageHeight));
     marks.replaceChildren();
     for (let n = 2; n <= pages; n += 1) {
-      const mark = h('div', { class: 'page-mark' }, h('span', {}, say('pageMark', { n })));
+      const mark = h('div', { class: 'page-mark' });
       mark.style.top = `${(n - 1) * pageHeight}px`;
       marks.append(mark);
     }
@@ -282,7 +283,7 @@ export async function writeScreen({ id }, app) {
       story.questionText ? h('p', { class: 'question', dir: 'auto' }, story.questionText) : null,
       app.readOnly ? null : h('p', { class: 'question-pick' }, button(say('differentQuestion'), () => app.go('questions', { forStory: id }), 'small quiet')),
       title,
-      h('div', { class: 'page-wrap' }, page, marks)),
+      h('div', { class: 'page-wrap' }, marks, page)),
     h('nav', { class: 'turn', 'aria-label': 'Stories' },
       previous ? button(say('previousStory'), () => app.go('write', { id: previous.id })) : h('span'),
       button(say('addStory'), () => app.go('questions', { chapterId: story.chapterId }), 'main'),

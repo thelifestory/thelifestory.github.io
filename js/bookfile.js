@@ -4,11 +4,11 @@
 
 import { transact, done, getAll, getMeta } from './store.js';
 import { APP_VERSION, deviceId } from './book.js';
+import { paragraphsOf } from './pages.js';
+import { DRAW_W, DRAW_H, coverOf, inkOnCover, strokeShape, strokeWidth, designShapes, designFor } from './cover.js';
 
 export const FORMAT = 'family-book';
 export const FORMAT_VERSION = 1;
-
-const COVERS = { forest: '#2F4A3C', wine: '#6B2737', midnight: '#23314F', charcoal: '#33312E' };
 
 export async function collect({ versions = true } = {}) {
   const [book, chapters, stories] = await Promise.all([getMeta('book'), getAll('chapters'), getAll('stories')]);
@@ -25,17 +25,19 @@ const escapeHtml = (text) => String(text ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function paragraphs(text) {
-  return text.split('\n').map((line) => (line.trim() ? `<p dir="auto">${escapeHtml(line)}</p>` : '<p class="gap">&nbsp;</p>')).join('\n');
+  return paragraphsOf(text).map((p) => `<p${p.pause ? ' class="pause"' : ''} dir="auto">${escapeHtml(p.text)}</p>`).join('\n');
 }
 
-export function drawingSvg(drawing, colour = '#E8D9A8') {
-  if (!drawing || !drawing.strokes || !drawing.strokes.length) return '';
-  const paths = drawing.strokes.map((stroke) => {
-    const d = stroke.points.map((p, i) => `${i ? 'L' : 'M'}${Number(p[0]) || 0} ${Number(p[1]) || 0}`).join(' ');
-    const single = stroke.points.length === 1 ? ` l0.01 0` : '';
-    return `<path d="${d}${single}" stroke-width="${Number(stroke.width) || 4}"/>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${Number(drawing.width) || 300} ${Number(drawing.height) || 400}" fill="none" stroke="${colour}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+// The cover as a picture: its design, then the drawing on top. Every value that
+// comes from the book is a number or picks from a fixed list, so nothing in a
+// book file can put its own markup on this page.
+export function coverSvg(book) {
+  const design = designShapes(designFor(book)).map(({ d, width, transform }) =>
+    `<path d="${d}"${transform ? ` transform="${transform}"` : ''} ${width ? `stroke-width="${width}"` : 'fill="currentColor" stroke="none"'}/>`);
+  const drawn = (book.drawing?.strokes || []).map((stroke) =>
+    `<path d="${strokeShape(stroke)}" stroke="${inkOnCover(stroke.ink, book.cover)}" stroke-width="${strokeWidth(stroke)}"/>`);
+  if (!design.length && !drawn.length) return '';
+  return `<svg viewBox="0 0 ${DRAW_W} ${DRAW_H}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${design.join('')}${drawn.join('')}</svg>`;
 }
 
 export function toHtml(data) {
@@ -65,7 +67,7 @@ export function toHtml(data) {
   }
   const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const made = new Date(data.madeAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const cover = COVERS[book.cover] || COVERS.forest;
+  const cover = coverOf(book.cover);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -75,22 +77,24 @@ export function toHtml(data) {
 <style>
 body{margin:0;background:#F6F0E2;color:#26211B;font:1.15rem/1.65 "Literata","Iowan Old Style","Palatino Linotype",Georgia,serif}
 main{max-width:34em;margin:0 auto;padding:1.5em}
-header{background:${cover};color:#E8D9A8;text-align:center;padding:4em 1.5em}
-header h1{font-size:2.2em;margin:0 0 .3em;font-weight:500}
-header svg{max-width:16em;display:block;margin:0 auto 1em}
+header{position:relative;box-sizing:border-box;width:min(20em,86vw);aspect-ratio:3/4;margin:2.5em auto 1em;border-radius:3px 8px 8px 3px;background:${cover.cloth};color:${cover.title};display:grid;place-items:center;text-align:center;box-shadow:inset 12px 0 0 rgba(0,0,0,.14),0 8px 22px rgba(0,0,0,.3)}
+header h1{font-size:1.7em;line-height:1.2;margin:0 0 .4em;font-weight:500;overflow-wrap:anywhere}
+header .words{position:relative;padding:1em 2em 1em 2.6em}
+header.drawn .words{align-self:end;padding-bottom:1.6em}header.drawn h1{font-size:1.3em}
+header svg{position:absolute;inset:0;width:100%;height:100%}
 h2{font-size:1.5em;margin:3em 0 1em;text-align:center;font-weight:500}
 h3{font-size:1.2em;margin:2.5em 0 .3em}
-p{margin:0 0 .9em}.gap{margin:0;line-height:1}
+p{margin:0 0 .9em}.pause{margin-top:2em}
 .question,.dedication{font-style:italic;color:#5E5446}
 .dedication{text-align:center;margin:3em 0}
 .note,footer{color:#5E5446;font-size:.85em}
 .removed{border-top:1px solid #D9CFBA;margin-top:4em}
 footer{border-top:1px solid #D9CFBA;margin-top:4em;padding-top:1em}
-@media print{body{background:#fff}header{color:#000;background:none}}
+@media print{body{background:#fff}header{print-color-adjust:exact;-webkit-print-color-adjust:exact;break-after:page}}
 </style>
 </head>
 <body>
-<header>${drawingSvg(book.drawing)}<h1 dir="auto">${escapeHtml(book.title || 'My Story')}</h1>${book.author ? `<div dir="auto">${escapeHtml(book.author)}</div>` : ''}</header>
+<header${book.drawing?.strokes?.length ? ' class="drawn"' : ''}>${coverSvg(book)}<div class="words"><h1 dir="auto">${escapeHtml(book.title || 'My Story')}</h1>${book.author ? `<div dir="auto">${escapeHtml(book.author)}</div>` : ''}</div></header>
 <main>
 ${book.dedication ? `<p class="dedication" dir="auto">${escapeHtml(book.dedication)}${book.helperName ? `<br>${escapeHtml(book.helperName)}` : ''}</p>` : ''}
 ${body.join('\n')}

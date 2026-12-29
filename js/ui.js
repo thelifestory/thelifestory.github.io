@@ -88,12 +88,13 @@ const SIZES = 5;
 export function readSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem('fb-settings') || '{}');
-    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream' };
-  } catch { return { size: 2, paper: 'cream' }; }
+    return { size: Math.min(SIZES, Math.max(1, Number(stored.size) || 2)), paper: ['cream', 'white', 'night'].includes(stored.paper) ? stored.paper : 'cream', letters: stored.letters === 'plain' ? 'plain' : 'book' };
+  } catch { return { size: 2, paper: 'cream', letters: 'book' }; }
 }
 export function applySettings(settings) {
   document.documentElement.dataset.size = String(settings.size);
   document.documentElement.dataset.paper = settings.paper;
+  document.documentElement.dataset.letters = settings.letters;
   try { localStorage.setItem('fb-settings', JSON.stringify(settings)); } catch { /* cosmetic only */ }
 }
 export const MAX_SIZE = SIZES;
