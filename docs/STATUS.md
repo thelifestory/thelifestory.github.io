@@ -8,6 +8,7 @@ Last updated: 2026-12-29
 - Update button (`js/update.js`): when a new version has downloaded, the contents page offers "Update now". Never shown while writing, never reloads another window by itself. If ignored, the new version is used after the book is fully closed. It looks for a new version on opening, and on coming back to the book (at most every 10 minutes).
 - Dark mode: one button on the contents and reading pages and in the writing menu. Kept per device; Light mode goes back to the paper they had.
 - Cover designs: 15 instead of 3 (`js/cover.js`). Fixed: Corners (now called Leaves) did nothing on a cover with a drawing. Designs now show with a drawing too; ones along the bottom move the title to the top.
+- The drawing page shows the design, title and name just where the finished cover has them, so people can draw around them. Cover words now scale with the cover (`--u` in book.css). With a drawing, bottom corner art steps aside for the title.
 - A device still on 0.3.0 shows an unknown design as plain; the saved choice itself is a name.
 - Not checked: a real iPhone or Windows laptop.
 

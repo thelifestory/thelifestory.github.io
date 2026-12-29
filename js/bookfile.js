@@ -80,7 +80,7 @@ main{max-width:34em;margin:0 auto;padding:1.5em}
 header{position:relative;box-sizing:border-box;width:min(20em,86vw);aspect-ratio:3/4;margin:2.5em auto 1em;border-radius:3px 8px 8px 3px;background:${cover.cloth};color:${cover.title};display:grid;place-items:center;text-align:center;box-shadow:inset 12px 0 0 rgba(0,0,0,.14),0 8px 22px rgba(0,0,0,.3)}
 header h1{font-size:1.7em;line-height:1.2;margin:0 0 .4em;font-weight:500;overflow-wrap:anywhere}
 header .words{position:relative;padding:1em 2em 1em 2.6em}
-header.drawn .words{align-self:end;padding-bottom:1.6em}header.drawn.top .words{align-self:start;padding-top:1.6em}header.drawn h1{font-size:1.3em}
+header.drawn .words{align-self:end;padding-bottom:2.6em}header.drawn.top .words{align-self:start;padding-top:1.6em}header.drawn h1{font-size:1.3em}
 header svg{position:absolute;inset:0;width:100%;height:100%}
 h2{font-size:1.5em;margin:3em 0 1em;text-align:center;font-weight:500}
 h3{font-size:1.2em;margin:2.5em 0 .3em}

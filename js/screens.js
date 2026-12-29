@@ -41,8 +41,8 @@ function strokePath(stroke, cover) {
   return path;
 }
 
-function designElement(book) {
-  const shapes = designShapes(book);
+function designElement(book, drawn) {
+  const shapes = designShapes(book, drawn);
   if (!shapes.length) return null;
   return coverSvg('cover-design', ...shapes.map(({ d, width, transform }) => {
     const path = document.createElementNS(SVG, 'path');
@@ -56,11 +56,13 @@ function designElement(book) {
 
 const copyStrokes = (drawing) => (drawing?.strokes || []).map((s) => ({ ...s, points: s.points.map((p) => [...p]) }));
 
-function coverView(book) {
-  const hasDrawing = Boolean(book.drawing?.strokes?.length);
-  return h('div', { class: `cover${titleAtTop(book) ? ' title-at-top' : ''}`, 'data-cover': book.cover || 'forest' },
-    designElement(book),
-    hasDrawing ? drawingElement(book.drawing, book.cover) : null,
+// `surface` is the drawing being made on the drawing page, laid out as the finished cover will be.
+function coverView(book, surface = null) {
+  const drawing = surface || (book.drawing?.strokes?.length ? drawingElement(book.drawing, book.cover) : null);
+  const drawn = Boolean(drawing);
+  return h('div', { class: `cover${titleAtTop(book, drawn) ? ' title-at-top' : ''}${surface ? ' drawing-cover' : ''}`, 'data-design': book.coverDesign || 'plain', 'data-cover': book.cover || 'forest' },
+    designElement(book, drawn),
+    drawing,
     h('div', { class: 'cover-words' },
       h('p', { class: 'cover-title', dir: 'auto' }, book.title || say('defaultTitle')),
       h('span', { class: 'cover-rule', 'aria-hidden': 'true' }),
@@ -278,7 +280,7 @@ export async function drawScreen({ fresh = false }, app) {
       h('article', { class: 'paper card drawing-card' },
         h('h1', {}, say('drawTitle')),
         h('p', { class: 'soft' }, say('drawHint')),
-        h('div', { class: 'cover drawing-cover', 'data-cover': book.cover }, svg),
+        coverView(book, svg),
         h('div', { class: 'drawing-tools' },
         inks,
         pens,

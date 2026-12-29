@@ -73,7 +73,7 @@ const LEAF = 'M0 0C8 -9 20 -9 27 0C20 9 8 9 0 0Z';
 const leaf = (x, y, turn, size = 1) => solid(LEAF, { transform: `translate(${round(x)} ${round(y)}) rotate(${turn}) scale(${size})` });
 const count = (n, make) => Array.from({ length: n }, (_, i) => make(i)).flat();
 const FOUR = [[34, 22, 1, 1], [278, 22, -1, 1], [34, 378, 1, -1], [278, 378, -1, -1]];
-const inCorners = (shapes) => FOUR.flatMap(([x, y, sx, sy]) => shapes.map((shape) => ({ ...shape, transform: `translate(${x} ${y}) scale(${sx} ${sy})` })));
+const inCorners = (shapes) => FOUR.flatMap(([x, y, sx, sy]) => shapes.map((shape) => ({ ...shape, foot: sy < 0, transform: `translate(${x} ${y}) scale(${sx} ${sy})` })));
 const polar = (x, y, r, degrees) => [round(x + r * Math.cos((degrees * Math.PI) / 180)), round(y + r * Math.sin((degrees * Math.PI) / 180))];
 
 const daisy = (x, y, size) => [
@@ -99,9 +99,9 @@ const SHAPES = {
     solid('M34 5C44 -3 55 0 61 8C51 14 40 13 34 5Z'),
     solid('M5 34C-3 44 0 55 8 61C14 51 13 40 5 34Z'),
   ]),
-  vine: [52, 260].flatMap((x, side) => [
+  vine: [42, 272].flatMap((x, side) => [
     line(`M${x} 20${count(6, (i) => [`q${i % 2 ? -14 : 14} 30 0 60`]).join('')}`),
-    ...count(11, (i) => [leaf(x + (Math.floor((i + 1) / 2) % 2 ? 5 : -5) * (i % 2 ? 1 : 0), 38 + i * 32, (i + side) % 2 ? -40 : -140, 0.8)]),
+    ...count(11, (i) => [leaf(x + (Math.floor((i + 1) / 2) % 2 ? 5 : -5) * (i % 2 ? 1 : 0), 38 + i * 32, (i + side) % 2 ? -40 : -140, 0.62)]),
   ]),
   flowers: [...tulip(48, 332), ...daisy(94, 318, 0.75), ...tulip(134, 346), ...tulip(178, 334), ...daisy(222, 322, 0.75), ...tulip(264, 340)],
   sun: [
@@ -147,7 +147,7 @@ const SHAPES = {
   ]),
   hearts: [
     ...inCorners([line('M0 62C0 24 24 0 62 0')]),
-    ...[[58, 46], [254, 46], [58, 354], [254, 354]].map(([x, y]) => heart(x, y + 3, 1.5)),
+    ...[[58, 46], [254, 46], [58, 354], [254, 354]].map(([x, y]) => ({ ...heart(x, y + 3, 1.5), foot: y > 200 })),
     heart(156, 62, 2.4), heart(122, 60, 1.2), heart(190, 60, 1.2),
   ],
 };
@@ -159,8 +159,8 @@ const ALONG_THE_FOOT = ['flowers', 'sun', 'hills', 'waves'];
 const hasDrawing = (book) => Boolean(book.drawing?.strokes?.length);
 
 // Every shape of this book's design, making way for the title when a drawing moves it.
-export function designShapes(book) {
+export function designShapes(book, drawn = hasDrawing(book)) {
   const shapes = Object.hasOwn(SHAPES, book.coverDesign ?? '') ? SHAPES[book.coverDesign] : [];
-  return hasDrawing(book) ? shapes.filter((shape) => !shape.foot) : shapes;
+  return drawn ? shapes.filter((shape) => !shape.foot) : shapes;
 }
-export const titleAtTop = (book) => hasDrawing(book) && ALONG_THE_FOOT.includes(book.coverDesign);
+export const titleAtTop = (book, drawn = hasDrawing(book)) => drawn && ALONG_THE_FOOT.includes(book.coverDesign);

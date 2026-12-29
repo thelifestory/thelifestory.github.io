@@ -137,6 +137,7 @@ input[type="text"]:focus { outline: none; border-bottom-color: var(--ink); box-s
   border-radius: 3px 7px 7px 3px;
   box-shadow: inset 10px 0 0 rgba(0, 0, 0, .14), inset 11px 0 0 rgba(255, 255, 255, .06), 0 8px 22px rgba(0, 0, 0, .3);
   display: grid; place-items: center; text-align: center; overflow: hidden;
+  container-type: inline-size;
 }
 [data-cover="forest"] { --cloth: var(--forest); --gold: #E8D9A8; }
 [data-cover="wine"] { --cloth: #6B2737; --gold: #E8D9A8; }
@@ -148,17 +149,24 @@ input[type="text"]:focus { outline: none; border-bottom-color: var(--ink); box-s
 [data-cover="brick"] { --cloth: #7F3422; --gold: #E8D9A8; }
 [data-cover="linen"] { --cloth: #D8C9A8; --gold: #3A2A1E; }
 [data-cover="duckegg"] { --cloth: #B5C7C4; --gold: #23314F; }
-.cover-words { padding: 1rem 1.4rem 1rem 2rem; position: relative; }
-.cover-title { font-size: 1.5rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
-.cover-rule { display: block; width: 2.5rem; height: 1.5px; background: var(--gold); margin: .9rem auto; }
-.cover-author { font-size: 1rem; font-style: italic; overflow-wrap: anywhere; margin: 0; }
+/* The words grow and shrink with the cover, so they sit in the same place at every size.
+   --u is a fifteenth of its width; print.css goes back to 1rem. */
+.cover-words { --u: 1rem; padding: var(--u) calc(1.4 * var(--u)) var(--u) calc(2 * var(--u)); position: relative; }
+@supports (width: 1cqi) { .cover-words { --u: calc(100cqi / 15); } }
+.cover-title { font-size: calc(1.5 * var(--u)); font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.cover-rule { display: block; width: calc(2.5 * var(--u)); height: 1.5px; background: var(--gold); margin: calc(.9 * var(--u)) auto; }
+.cover-author { font-size: var(--u); font-style: italic; overflow-wrap: anywhere; margin: 0; }
 .cover-drawing, .cover-design { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .cover-design { stroke: var(--gold); opacity: .9; }
 .cover-design .filled { fill: var(--gold); stroke: none; }
-.cover:has(.cover-drawing) .cover-words { align-self: end; padding-bottom: 1.2rem; }
-.cover.title-at-top .cover-words { align-self: start; padding-top: 1.2rem; }
-.cover:has(.cover-drawing) .cover-title { font-size: 1.1rem; }
-.cover:has(.cover-drawing) .cover-rule { margin: .4rem auto; }
+.cover:has(.cover-drawing) .cover-words { align-self: end; padding-bottom: calc(2.1 * var(--u)); }
+.cover:is([data-design="flowers"], [data-design="sun"], [data-design="hills"], [data-design="waves"]) .cover-words { padding-bottom: calc(4 * var(--u)); }
+.cover[data-design="vine"] .cover-words { padding-left: calc(3 * var(--u)); padding-right: calc(2.5 * var(--u)); }
+.cover.title-at-top .cover-words { align-self: start; padding-top: calc(1.2 * var(--u)); }
+.cover:has(.cover-drawing) .cover-title { font-size: calc(1.1 * var(--u)); }
+.cover:has(.cover-drawing) .cover-rule { margin: calc(.4 * var(--u)) auto; }
+/* On the drawing page the words and design are only there to be seen: every touch draws. */
+.drawing-cover :is(.cover-words, .cover-design) { pointer-events: none; -webkit-user-select: none; user-select: none; }
 .drawing-surface { touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* Choosing one of several: a picture of the thing with its name underneath. */

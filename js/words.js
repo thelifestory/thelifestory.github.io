@@ -56,7 +56,7 @@ export const WORDS = {
 
   // Drawing
   drawTitle: 'Draw on your cover',
-  drawHint: 'Use your finger or the mouse. Write a title in your own hand, or draw anything you like.',
+  drawHint: 'Use your finger or the mouse. This is just how your cover will look, so you can draw around the words and the design.',
   penSize: 'Pen size', penThin: 'Thin', penMedium: 'Medium', penThick: 'Thick',
   penColour: 'Pen color',
   chalkOnLight: 'Black',

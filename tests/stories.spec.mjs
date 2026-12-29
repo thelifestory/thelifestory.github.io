@@ -599,3 +599,37 @@ test('dark mode is one tap, is remembered, and goes back to the same light paper
   await expect(page.locator('html')).toHaveAttribute('data-paper', 'white');
   await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
 });
+
+test('the drawing page shows the design and the words exactly where the finished cover has them', async ({ page }) => {
+  await startBook(page);
+  await page.getByRole('button', { name: 'Contents' }).click();
+  // Where each part sits, as a share of the cover, whatever size the cover is.
+  const layout = (selector) => page.locator(selector).evaluate((cover) => {
+    const box = cover.getBoundingClientRect();
+    return ['.cover-title', '.cover-author', '.cover-design'].flatMap((part) => {
+      const at = cover.querySelector(part).getBoundingClientRect();
+      return [(at.left - box.left) / box.width, (at.top - box.top) / box.height, at.width / box.width, at.height / box.height];
+    });
+  });
+  for (const design of ['Border', 'Flowers', 'Birds']) {
+    await page.locator('.title-button').click();
+    await page.getByLabel('Your name, as you would like it on the cover').fill('Asha Rao');
+    await page.getByRole('radio', { name: design }).check();
+    await page.getByRole('button', { name: 'Draw on the cover' }).click();
+    const whileDrawing = await layout('.drawing-cover');
+    const shapes = await page.locator('.drawing-cover .cover-design path').count();
+    // A line that starts on the title is still a line.
+    const title = await page.locator('.drawing-cover .cover-title').boundingBox();
+    const before = await page.locator('.drawing-surface path').count();
+    await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(title.x + title.width / 2 + 40, title.y + 40, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('.drawing-surface path')).toHaveCount(before + 1);
+    await page.getByRole('button', { name: 'Done' }).click();
+    const finished = await layout('.cover-preview .cover');
+    whileDrawing.forEach((value, i) => expect(Math.abs(value - finished[i])).toBeLessThan(0.02));
+    expect(await page.locator('.cover-preview .cover-design path').count()).toBe(shapes);
+    await page.getByRole('button', { name: 'Done' }).click();
+  }
+});
