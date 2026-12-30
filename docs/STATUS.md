@@ -4,7 +4,7 @@ Last updated: 2026-12-29
 
 ## Now
 
-**Version 0.4.2 is built on this Mac and NOT published (2026-12-29).** David asked for all five phone-comfort changes; publishing needs his separate yes.
+**Version 0.4.2 is LIVE since 2026-12-29.** David asked for all five phone-comfort changes and for publishing.
 - A failed save, "Put it back" and similar messages stay in sight from anywhere in a long story (`placeMessages` in `js/write.js`). Before this they scrolled away.
 - Starts with larger words when an iPhone or iPad is set to large text, until the writer picks a size (`startingSize` in `js/ui.js`). Books from before 0.4.2 that still have the usual size follow the phone too.
 - Every control shows a press; holding a button no longer selects its words.
@@ -13,7 +13,7 @@ Last updated: 2026-12-29
 - Not checked: a real iPhone, and a failed save on the simulator (tested in the three browser engines only).
 - Skipped on purpose: page swiping, bottom pop-ups, blur, bounce, vibration.
 
-**Version 0.4.1 is LIVE since 2026-12-29.** 0.4.0 went up first; 0.4.1 fixes new books dropping the design picked on the first page.
+**Version 0.4.1 went live 2026-12-29 (replaced by 0.4.2).** 0.4.0 went up first; 0.4.1 fixes new books dropping the design picked on the first page.
 - Update button (`js/update.js`): when a new version has downloaded, the contents page offers "Update now". Never shown while writing, never reloads another window by itself. If ignored, the new version is used after the book is fully closed. It looks for a new version on opening, and on coming back to the book (at most every 10 minutes).
 - Dark mode: one button on the contents and reading pages and in the writing menu. Kept per device; Light mode goes back to the paper they had.
 - Cover designs: 15 instead of 3 (`js/cover.js`). Fixed: Corners (now called Leaves) did nothing on a cover with a drawing. Designs now show with a drawing too; ones along the bottom move the title to the top.
